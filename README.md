@@ -40,7 +40,8 @@ Every report walks the same six steps, and everyone involved sees the same trail
 - Start, post updates and finish with photos, also without a connection
 
 **Officers**
-- A queue for their area with search, filters, due times and a map
+- A queue for their area as a list or a board, with filters, due times and a map
+- Reports open beside the list. `J` and `K` go to the next one and the one before
 - Verify, ask, reject, assign and correct reports
 - Internal notes, replies to ratings, announcements and a spreadsheet export
 
@@ -52,6 +53,8 @@ Every report walks the same six steps, and everyone involved sees the same trail
 
 **Everyone**
 - Live updates, push messages and direct messages with photos
+- Quick search on the website with `Ctrl K` or `⌘ K` for reports, pages and people
+- Before and after photos with a slider to compare them
 - English and Amharic in the phone app, with Ethiopian dates in Amharic
 - The phone app keeps reports, steps and drafts when there is no connection, then sends each one exactly once
 
