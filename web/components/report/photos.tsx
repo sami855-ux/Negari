@@ -1,9 +1,12 @@
 "use client"
 
-import { ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, ImagePlus, Video, X } from "lucide-react"
 import { Dialog } from "radix-ui"
 import { useEffect, useMemo } from "react"
 import { toast } from "sonner"
+import { shrink } from "@/lib/shrink"
+
+const NONE: File[] = []
 
 export type Viewing = { images: string[]; index: number } | null
 
@@ -41,29 +44,75 @@ export const PhotoViewer = ({ viewing, onChange }: { viewing: Viewing; onChange:
   )
 }
 
-const MAX_MB = 10
+const MB = 1024 * 1024
+const PHOTO_MB = 10
+const VIDEO_MB = 40
 
-export const PhotoPicker = ({
-  files,
-  onChange,
-  max = 5,
-  label,
-  hint,
-}: {
+const usePreviews = (files: File[]) => {
+  const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
+  useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews])
+  return previews
+}
+
+const Remove = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={label}
+    className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-ink text-white shadow"
+  >
+    <X className="size-3.5" />
+  </button>
+)
+
+type AddProps = { icon: typeof Video; label: string; accept: string; multiple?: boolean; onAdd: (files: File[]) => void }
+
+const Add = ({ icon: Icon, label, accept, multiple, onAdd }: AddProps) => (
+  <label
+    title={label}
+    className="grid size-20 cursor-pointer place-items-center rounded-lg border border-dashed border-[#b9c2c7] text-muted transition-colors focus-within:border-role hover:border-role hover:bg-role-soft hover:text-role"
+  >
+    <Icon className="size-6" aria-hidden />
+    <span className="sr-only">{label}</span>
+    <input
+      type="file"
+      accept={accept}
+      multiple={multiple}
+      className="sr-only"
+      onChange={({ target }) => {
+        onAdd([...(target.files ?? [])])
+        target.value = ""
+      }}
+    />
+  </label>
+)
+
+type PickerProps = {
   files: File[]
   onChange: (files: File[]) => void
   max?: number
   label: string
   hint?: string
-}) => {
-  const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
-  useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews])
-  const add = (list: FileList | null) => {
-    const chosen = [...(list ?? [])]
-    const good = chosen.filter((file) => file.type.startsWith("image/") && file.size <= MAX_MB * 1024 * 1024)
-    if (good.length < chosen.length) toast.error(`Choose photos of up to ${MAX_MB} MB`)
+  video?: File[]
+  onVideo?: (video: File[]) => void
+}
+
+export const PhotoPicker = ({ files, onChange, max = 5, label, hint, video = NONE, onVideo }: PickerProps) => {
+  const previews = usePreviews(files)
+  const [clip] = usePreviews(video)
+
+  const addPhotos = async (chosen: File[]) => {
+    const smaller = await Promise.all(chosen.filter(({ type }) => type.startsWith("image/")).map(shrink))
+    const good = smaller.filter(({ size }) => size <= PHOTO_MB * MB)
+    if (good.length < chosen.length) toast.error(`Choose photos of up to ${PHOTO_MB} MB`)
     onChange([...files, ...good].slice(0, max))
   }
+  const addVideo = ([file]: File[]) => {
+    if (!file) return
+    if (!file.type.startsWith("video/") || file.size > VIDEO_MB * MB) return toast.error(`Choose a video of up to ${VIDEO_MB} MB`)
+    onVideo?.([file])
+  }
+
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
@@ -71,32 +120,20 @@ export const PhotoPicker = ({
         {previews.map((url, index) => (
           <span key={url} className="relative animate-pop">
             <img src={url} alt="" className="size-20 rounded-lg object-cover" />
-            <button
-              type="button"
-              onClick={() => onChange(files.filter((_, other) => other !== index))}
-              aria-label="Remove photo"
-              className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-ink text-white shadow"
-            >
-              <X className="size-3.5" />
-            </button>
+            <Remove label="Remove photo" onClick={() => onChange(files.filter((_, other) => other !== index))} />
           </span>
         ))}
-        {files.length < max && (
-          <label className="grid size-20 cursor-pointer place-items-center rounded-lg border border-dashed border-[#b9c2c7] text-muted transition-colors focus-within:border-role hover:border-role hover:bg-role-soft hover:text-role">
-            <ImagePlus className="size-6" aria-hidden />
-            <span className="sr-only">Add photos</span>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="sr-only"
-              onChange={(event) => {
-                add(event.target.files)
-                event.target.value = ""
-              }}
-            />
-          </label>
+        {clip && (
+          <span className="relative animate-pop">
+            <video src={clip} muted playsInline preload="metadata" className="size-20 rounded-lg bg-ink object-cover" />
+            <span className="pointer-events-none absolute inset-0 grid place-items-center text-white">
+              <Video className="size-6 drop-shadow" aria-hidden />
+            </span>
+            <Remove label="Remove video" onClick={() => onVideo?.([])} />
+          </span>
         )}
+        {files.length < max && <Add icon={ImagePlus} label="Add photos" accept="image/*" multiple onAdd={addPhotos} />}
+        {onVideo && !clip && <Add icon={Video} label="Add a video" accept="video/mp4,video/webm,video/quicktime" onAdd={addVideo} />}
       </div>
       {hint && <p className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </fieldset>

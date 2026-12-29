@@ -12,6 +12,7 @@ import { toForm } from "@/lib/api"
 import { date } from "@/lib/format"
 import { useSend } from "@/lib/hooks"
 import { loadPage } from "@/lib/navigate"
+import { shrink } from "@/lib/shrink"
 
 export const Profile = () => {
   const me = useMe()
@@ -48,10 +49,10 @@ export const Profile = () => {
                   type="file"
                   accept="image/*"
                   className="sr-only"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    if (file) picture.send({ path: "/me/avatar", body: toForm({}, { avatar: [file] }) })
-                    event.target.value = ""
+                  onChange={async ({ target }) => {
+                    const file = target.files?.[0]
+                    target.value = ""
+                    if (file) picture.send({ path: "/me/avatar", body: toForm({}, { avatar: [await shrink(file)] }) })
                   }}
                 />
               </label>

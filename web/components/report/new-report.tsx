@@ -33,6 +33,7 @@ export const NewReport = () => {
   const [spot, setSpot] = useState<Spot | null>(null)
   const [categoryId, setCategoryId] = useState("")
   const [photos, setPhotos] = useState<File[]>([])
+  const [video, setVideo] = useState<File[]>([])
   const [isUrgent, setIsUrgent] = useState(false)
   const [isAnonymous, setIsAnonymous] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -72,7 +73,7 @@ export const NewReport = () => {
     const values = Object.fromEntries(new FormData(event.currentTarget))
     report.send({
       path: "/reports",
-      body: toForm({ title: values.title, description: values.description, address: values.address, ...place, categoryId, isUrgent, isAnonymous }, { images: photos }),
+      body: toForm({ title: values.title, description: values.description, address: values.address, ...place, categoryId, isUrgent, isAnonymous }, { images: photos, video }),
     })
   }
 
@@ -84,7 +85,14 @@ export const NewReport = () => {
         <Section title="What is wrong?">
           <Input label="Title" name="title" placeholder="Deep pothole near the bus stop" maxLength={120} required error={report.fields.title} />
           <Textarea label="Description" name="description" placeholder="What do you see, and who does it affect?" required error={report.fields.description} />
-          <PhotoPicker label="Photos" hint="Up to 5. They help the officer decide faster." files={photos} onChange={setPhotos} />
+          <PhotoPicker
+            label="Photos and video"
+            hint="Up to 5 photos and a short video. They help the officer decide faster."
+            files={photos}
+            onChange={setPhotos}
+            video={video}
+            onVideo={setVideo}
+          />
         </Section>
 
         <Section title="Where is it?" hint="Use your location or tap the map. Drag the pin to adjust it.">

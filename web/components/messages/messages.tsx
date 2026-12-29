@@ -13,6 +13,7 @@ import { SearchInput } from "@/components/ui/field"
 import { api, toForm } from "@/lib/api"
 import { ROLES, ago, clock, date } from "@/lib/format"
 import { useFilters, useGet, useSend } from "@/lib/hooks"
+import { shrink } from "@/lib/shrink"
 import type { Contact, Conversation, Message } from "@/lib/types"
 
 const NewMessage = ({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (id: string) => void }) => {
@@ -201,9 +202,10 @@ const Chat = ({ userId, onBack }: { userId: string; onBack: () => void }) => {
               accept="image/*"
               className="sr-only"
               aria-label="Add a photo"
-              onChange={(event) => {
-                setPhoto(event.target.files?.[0] ?? null)
-                event.target.value = ""
+              onChange={async ({ target }) => {
+                const file = target.files?.[0]
+                target.value = ""
+                if (file) setPhoto(await shrink(file))
               }}
             />
           </label>
