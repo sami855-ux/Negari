@@ -41,9 +41,9 @@ const HomePage = async () => {
   const [stats, pins] = await Promise.all([getPublic<Stats>("/stats"), getPublic<Pin[]>("/reports")])
   return (
     <main className="space-y-24 pb-10 lg:space-y-36">
-      <section className="relative mx-3 -mt-20 flex h-[calc(100dvh-1.5rem)] max-h-[60rem] min-h-[43rem] flex-col items-center overflow-hidden rounded-[2.25rem] bg-[linear-gradient(#06301f,#0a5636_48%,#1c8d5d_82%)] px-5 pt-34 text-center text-white sm:pt-38">
+      <section className="relative mx-3 -mt-20 flex h-[calc(100dvh-1.5rem)] max-h-[66rem] min-h-[max(43rem,calc(31.5rem+22.5vw))] flex-col items-center overflow-hidden rounded-[2.25rem] bg-[linear-gradient(#06301f,#0a5636_48%,#1c8d5d_82%)] px-5 pt-[clamp(7.25rem,16.5vh,9.5rem)] text-center text-white">
         <div className="relative z-10 flex animate-rise flex-col items-center">
-          <h1 className="display text-[clamp(2.6rem,6.3vw,5.6rem)] !leading-[0.98]">
+          <h1 className="display text-[clamp(2.6rem,min(6.3vw,10vh),5.6rem)] !leading-[0.98]">
             Tell the city once. <br className="hidden md:block" />
             Follow it until it&apos;s fixed.
           </h1>
