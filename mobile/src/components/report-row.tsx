@@ -53,9 +53,9 @@ export const ReportRow = memo(function ReportRow({ report }: { report: Report })
 })
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 13 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13 },
   text: { flex: 1, gap: 1 },
-  facts: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
+  facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, marginTop: 4 },
   support: { flexDirection: "row", alignItems: "center", gap: 4 },
   time: { flexGrow: 1, textAlign: "right" },
 })
