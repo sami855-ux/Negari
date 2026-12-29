@@ -34,20 +34,37 @@ Every report walks the same six steps, and everyone involved sees the same trail
 - Mark a danger and answer questions from the officer
 - Confirm and rate finished work, or open a report again within the allowed days
 - Follow any report by its code without signing in
+- Sign up with an email or a phone number
+- Report without the app or a data plan, by SMS or through a Telegram bot
+- See planned water, power and road work before it starts, also while writing a report about that place
+- See the emergency numbers of the city as soon as someone could get hurt
 
 **Workers**
 - Tasks sorted by due time, with directions to the place
 - Start, post updates and finish with photos, also without a connection
+- Put work on hold with a reason and a likely date. The clock stops and the resident sees why
+- Hand a task back when it can't be done. The officer reads the reason and finds someone else
+- Prove the work was done at the place. The app compares the photo with the location of the report
+- Write down materials, labor and transport for each job
 
 **Officers**
 - A queue for their area as a list or a board, with filters, due times and a map
 - Reports open beside the list. `J` and `K` go to the next one and the one before
 - Verify, ask, reject, assign and correct reports
+- Give reports to a team of the city or to an outside partner such as the water utility. Partners answer through a private link and need no account
+- Join reports about the same problem. Everyone who sent one gets the updates, and one tap takes them apart again
+- Hear about emergencies right away while on call. If nobody answers in time, everyone nearby is told
+- Plan time off and name who stands in. Work that waits too long moves on by itself
+- Plan work on the map and tell the residents of that area
+- See trouble spots, where the same problem keeps coming back
 - Internal notes, replies to ratings, announcements and a spreadsheet export
 
 **Administrators**
 - Invite people, change roles, pause accounts
 - Draw areas on a map, manage categories, set response times
+- Set up teams and partners, and which categories go to them
+- Plan who is on call and when
+- Set budgets and compare them with what the work really cost
 - Decide what each role may do
 - Compare officers and areas, see who did what, download all data
 
@@ -135,9 +152,9 @@ Without an email account in `server/.env`, sign up codes appear in the log of th
 
 | Where | Command | What it checks |
 | --- | --- | --- |
-| `server` | `npm test` | Accounts, access, the whole life of a report, live updates. Needs an empty database with `test` in its name |
-| `web` | `npm run test:e2e` | The journey of a report and access rules in a real browser. Needs the demo data |
-| `mobile` | `npm test` | Offline sending, both languages, Ethiopian dates, the trail |
+| `server` | `npm test` | Accounts, access, the whole life of a report, partners, emergencies, costs, SMS and Telegram, live updates. Needs an empty database with `test` in its name |
+| `web` | `npm run test:e2e` | The journey of a report, access rules and the office pages in a real browser. Needs the demo data |
+| `mobile` | `npm test` | Offline sending, both languages, Ethiopian dates, money, distances, the trail |
 
 `npm run lint` works in all three folders, `npm run typecheck` in `web` and `mobile`. GitHub Actions runs everything on each pull request.
 
@@ -169,6 +186,32 @@ npx eas-cli build --profile preview --platform android
 
 - Push messages on Android need a Firebase project and its `google-services.json`, as the [Expo guide](https://docs.expo.dev/push-notifications/fcm-credentials/) describes.
 - Google sign in needs a web and an Android client from the Google console. Put the web one first in `GOOGLE_CLIENT_IDS`.
+
+## Phone numbers, SMS and Telegram
+
+These are optional. Residents only see what is set up.
+
+**Phone numbers and SMS** need one provider: AfroMessage, Africa's Talking or Twilio. Fill in its values in `server/.env`. People can then sign up with a phone number, and whoever is on call gets emergencies as an SMS too.
+
+To take reports by SMS, set `SMS_NUMBER` to the number residents write to and `SMS_WEBHOOK_SECRET` to a long random text. Then let the provider send incoming messages to:
+
+```
+https://your-api.example.com/api/bots/sms/<SMS_WEBHOOK_SECRET>
+```
+
+**Telegram** needs a bot. Create one with [@BotFather](https://t.me/BotFather) and put its token in `TELEGRAM_BOT_TOKEN`. The bot starts to listen by itself once `PUBLIC_URL` is an https address. For the button on the website, set `NEXT_PUBLIC_TELEGRAM_BOT` to its name.
+
+## Before the first day
+
+A new city starts with sensible settings. An administrator should still look at these on the website:
+
+| Where | What |
+| --- | --- |
+| Settings | Emergency numbers, response times, how close a photo has to be, when unanswered work moves on |
+| Regions and Categories | The parts of the city and the kinds of problems |
+| Teams | Own teams, outside partners and the categories each one looks after |
+| On call | Who hears about emergencies, day and night |
+| Costs | The budget for the year |
 
 ## Coming from version 1
 
