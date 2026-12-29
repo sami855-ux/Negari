@@ -124,11 +124,11 @@ const Nav = ({ me, onGo }: { me: Me; onGo: () => void }) => {
       </nav>
       <div className="space-y-0.5 border-t border-white/14 p-3">
         {link({ href: "/help", label: "Help", icon: LifeBuoy })}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center">
           <Link
             href="/profile"
             onClick={onGo}
-            className="flex min-w-0 grow items-center gap-3 rounded-lg px-2 py-2 text-white transition-colors hover:bg-white/10 focus-visible:outline-white"
+            className="flex min-w-0 grow items-center gap-2.5 rounded-lg px-2 py-2 text-white transition-colors hover:bg-white/10 focus-visible:outline-white"
           >
             <Avatar person={me} />
             <span className="min-w-0">
@@ -144,7 +144,7 @@ const Nav = ({ me, onGo }: { me: Me; onGo: () => void }) => {
             onClick={signOut}
             aria-label="Sign out"
             title="Sign out"
-            className="grid size-10 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-white"
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-white"
           >
             <LogOut className="size-4.5" />
           </button>
