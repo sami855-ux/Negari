@@ -63,6 +63,16 @@ model DeviceToken {
   @@index([userId])
 }
 
+/// Answers to requests a phone may send twice.
+model SentRequest {
+  id        String   @id
+  status    Int?
+  body      Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 model OTPVerification {
   id        String   @id @default(uuid())
   email     String

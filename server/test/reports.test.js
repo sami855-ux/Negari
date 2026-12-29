@@ -278,3 +278,24 @@ test("five photos fit in a report, six don't", async () => {
   const fields = { title: "Deep pothole", description: "The hole is in the right lane.", latitude: 9.5, longitude: 38.5 }
   assert.equal((await hana.post("/reports", form(fields, photos(6)))).status, 413)
 })
+
+test("a request that arrives twice only counts once", async () => {
+  const again = (person, path, body, key) => request("POST", path, { body, token: person.token, headers: { "idempotency-key": key } })
+  const fields = { title: "Deep pothole", description: "The hole is in the right lane.", latitude: 9.5, longitude: 38.5 }
+  const first = await again(hana, "/reports", form(fields), "phone-key-1")
+  const second = await again(hana, "/reports", form(fields), "phone-key-1")
+  assert.deepEqual([first.status, second.status, second.data.id], [201, 201, first.data.id])
+  assert.equal(await prisma.report.count(), 1)
+
+  const other = await again(samuel, "/reports", form(fields), "phone-key-1")
+  assert.notEqual(other.data.id, first.data.id)
+
+  const short = await again(hana, "/reports", form({ ...fields, title: "No" }), "phone-key-2")
+  const fixed = await again(hana, "/reports", form(fields), "phone-key-2")
+  assert.deepEqual([short.status, fixed.status], [422, 201])
+
+  await prisma.sentRequest.create({ data: { id: `${hana.id}:phone-key-3` } })
+  assert.equal((await again(hana, "/reports", form(fields), "phone-key-3")).error.code, "STILL_SENDING")
+  await prisma.sentRequest.update({ where: { id: `${hana.id}:phone-key-3` }, data: { createdAt: new Date(Date.now() - 3_600_000) } })
+  assert.equal((await again(hana, "/reports", form(fields), "phone-key-3")).status, 201)
+})

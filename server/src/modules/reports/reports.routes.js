@@ -7,6 +7,7 @@ import prisma from "../../lib/prisma.js"
 import { saveImage, saveVideo } from "../../lib/storage.js"
 import { requirePermission, requireRole, requireUser } from "../../middleware/auth.js"
 import { createLimit } from "../../middleware/limits.js"
+import { once } from "../../middleware/once.js"
 import { oneAudio, proofFiles, reportFiles } from "../../middleware/upload.js"
 import { validate } from "../../middleware/validate.js"
 import { emitTo } from "../../realtime/socket.js"
@@ -141,7 +142,7 @@ router.post("/transcribe", createLimit, oneAudio, async (req, res) => {
   send(res, { text: await transcribe(req.file) })
 })
 
-router.post("/", requireRole("CITIZEN"), createLimit, reportFiles, validate({ body: schemas.create }), async (req, res) => {
+router.post("/", requireRole("CITIZEN"), once, createLimit, reportFiles, validate({ body: schemas.create }), async (req, res) => {
   const [photos, video] = await Promise.all([
     images(req.files?.images),
     req.files?.video?.[0] ? saveVideo(req.files.video[0], "reports") : null,
@@ -163,12 +164,12 @@ router.delete("/:id", validate({ params: id }), async (req, res) => {
 })
 
 const step = (path, schema, run) =>
-  router.post(`/:id/${path}`, validate({ params: id, ...(schema && { body: schema }) }), async (req, res) =>
+  router.post(`/:id/${path}`, once, validate({ params: id, ...(schema && { body: schema }) }), async (req, res) =>
     send(res, await run(req.input.params.id, req.input.body, req.user, req.can))
   )
 
 const stepWithPhotos = (path, schema, run, check = () => {}) =>
-  router.post(`/:id/${path}`, proofFiles, validate({ params: id, body: schema }), async (req, res) => {
+  router.post(`/:id/${path}`, once, proofFiles, validate({ params: id, body: schema }), async (req, res) => {
     check(req)
     send(res, await run(req.input.params.id, req.input.body, await images(req.files, "proof"), req.user, req.can))
   })
@@ -223,7 +224,7 @@ router.get("/:id/comments", validate({ params: id }), async (req, res) => {
   send(res, comments.map((comment) => presentComment(comment, report, req.user)))
 })
 
-router.post("/:id/comments", createLimit, validate({ params: id, body: schemas.comment }), async (req, res) => {
+router.post("/:id/comments", once, createLimit, validate({ params: id, body: schemas.comment }), async (req, res) => {
   const report = await loadInvolved(req)
   const { body, isInternal } = req.input.body
   if (isInternal && req.user.role === "CITIZEN") throw forbidden("Internal notes are for staff")

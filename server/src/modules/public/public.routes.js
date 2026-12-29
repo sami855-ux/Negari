@@ -19,7 +19,13 @@ router.use((_req, res, next) => {
 /** What the apps offer depends on how this server is set up. */
 router.get("/config", async (_req, res) => {
   const { allowAnonymous, reopenDays } = await getSettings()
-  send(res, { allowAnonymous, reopenDays, voiceNotes: env.has.voice, googleClientId: env.googleClientIds[0] ?? null })
+  send(res, {
+    allowAnonymous,
+    reopenDays,
+    voiceNotes: env.has.voice,
+    googleClientId: env.googleClientIds[0] ?? null,
+    webUrl: new URL(env.FRONTEND_URL).origin,
+  })
 })
 
 const visible = { isPublic: { not: false }, status: { in: PUBLIC_STATUSES } }

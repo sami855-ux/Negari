@@ -144,5 +144,5 @@ test("the apps learn what this server offers", async () => {
   const admin = await makeUser("admin", "ADMIN")
   await admin.patch("/settings", { allowAnonymous: false })
   const { data } = await request("GET", "/public/config")
-  assert.deepEqual(data, { allowAnonymous: false, reopenDays: 14, voiceNotes: false, googleClientId: null })
+  assert.deepEqual(data, { allowAnonymous: false, reopenDays: 14, voiceNotes: false, googleClientId: null, webUrl: "http://localhost:3000" })
 })

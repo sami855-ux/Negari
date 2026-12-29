@@ -73,4 +73,4 @@ export const confirm = z.object({
   rating: z.coerce.number().int().min(1, "Choose 1 to 5 stars").max(5),
   comment: z.string().trim().max(1000).optional(),
 })
-export const comment = z.object({ body: note("Write a comment first"), isInternal: flag.default(false) })
+export const comment = z.object({ body: z.string().trim().min(1, "Write a comment first").max(1000), isInternal: flag.default(false) })
