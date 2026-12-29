@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
-import { SearchX } from "lucide-react"
+import { Combine, Pause, SearchX } from "lucide-react"
+import Link from "next/link"
 import { TrackForm } from "@/components/landing/track-form"
 import { Trail, TrailSteps } from "@/components/trail"
 import { StatusTag } from "@/components/ui/bits"
-import { date, trailSteps } from "@/lib/format"
+import { HOLD_REASONS, date, dayOf, trailSteps } from "@/lib/format"
 import { getPublic } from "@/lib/session"
-import type { Status, TrailEvent } from "@/lib/types"
+import type { HoldReason, Status, TrailEvent } from "@/lib/types"
 
 export const metadata: Metadata = { title: "Track a report", description: "Follow a report with its code." }
 
@@ -17,6 +18,8 @@ type Tracked = {
   status: Status
   createdAt: string
   resolvedAt: string | null
+  hold: { since: string; reason: HoldReason; until: string | null } | null
+  joinedTo: string | null
   trail: TrailEvent[]
 }
 
@@ -52,6 +55,27 @@ const TrackPage = async ({ searchParams }: PageProps<"/track">) => {
               <span className="font-medium tabular-nums">{report.code}</span>
             </p>
           </header>
+          {report.hold && (
+            <p className="mb-3 flex items-center gap-4 rounded-[1.75rem] bg-warn-soft p-6 text-warn">
+              <Pause className="size-6 shrink-0" aria-hidden />
+              <span>
+                <strong className="block font-semibold">On hold: {HOLD_REASONS[report.hold.reason].toLowerCase()}</strong>
+                {report.hold.until && `Likely until ${dayOf(report.hold.until)}`}
+              </span>
+            </p>
+          )}
+          {report.joinedTo && (
+            <p className="panel mb-3 flex items-center gap-4 p-6">
+              <Combine className="size-6 shrink-0 text-role" aria-hidden />
+              <span>
+                Several people reported this. Follow the shared report{" "}
+                <Link href={`/track?code=${report.joinedTo}`} className="font-semibold text-role hover:underline">
+                  {report.joinedTo}
+                </Link>
+                .
+              </span>
+            </p>
+          )}
           {!isStopped && (
             <div className="panel mb-9 p-6">
               <TrailSteps steps={steps} rest="#dde2e4" labels />

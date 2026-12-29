@@ -15,7 +15,8 @@ import { api } from "@/lib/api"
 import { ROLES } from "@/lib/format"
 import { loadPage } from "@/lib/navigate"
 import type { Me } from "@/lib/types"
-import { HELP, type Item, groupsFor, isAt, useCounts } from "./nav"
+import { Alerts } from "./alerts"
+import { HELP, type Item, groupsFor, isOn, useCounts } from "./nav"
 import { Bells } from "./notices"
 import { Search } from "./search"
 
@@ -57,12 +58,14 @@ const Offline = () => {
 
 const Side = ({ me, counts, isSmall, onToggle }: { me: Me; counts: Record<string, number>; isSmall: boolean; onToggle: () => void }) => {
   const pathname = usePathname()
-  const link = ({ href, label, icon: Icon }: Item) => (
+  const link = (item: Item) => {
+    const { href, label, icon: Icon } = item
+    return (
     <Tooltip.Root key={href} open={isSmall ? undefined : false}>
       <Tooltip.Trigger asChild>
         <Link
           href={href}
-          aria-current={isAt(pathname, href) ? "page" : undefined}
+          aria-current={isOn(pathname, item) ? "page" : undefined}
           className={clsx(
             "relative flex h-11 items-center rounded-full font-medium text-muted transition-colors hover:bg-press hover:text-ink aria-[current=page]:bg-role aria-[current=page]:text-white",
             isSmall ? "justify-center" : "gap-3.5 px-4"
@@ -79,7 +82,8 @@ const Side = ({ me, counts, isSmall, onToggle }: { me: Me; counts: Record<string
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
-  )
+    )
+  }
   const ToggleIcon = isSmall ? PanelLeftOpen : PanelLeftClose
   return (
     <Tooltip.Provider delayDuration={150}>
@@ -127,7 +131,7 @@ const Dock = ({ me, counts }: { me: Me; counts: Record<string, number> }) => {
     <div className="fixed inset-x-3 bottom-3 z-[600] flex items-center gap-2 lg:hidden">
       <nav className="flex h-16 grow items-center rounded-full bg-white p-1 shadow-float" aria-label="Main">
         {main.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={isAt(pathname, href) ? "page" : undefined} className={button}>
+          <Link key={href} href={href} aria-current={isOn(pathname, { href, label, icon: Icon }) ? "page" : undefined} className={button}>
             <Icon className="size-5.5" aria-hidden />
             {label}
             <Badge value={counts[href] ?? 0} className="absolute left-1/2 top-1 ml-1" />
@@ -145,9 +149,9 @@ const Dock = ({ me, counts }: { me: Me; counts: Record<string, number> }) => {
       )}
       <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="Menu">
         <ul className="-mx-2 grid grid-cols-2 gap-2">
-          {rest.map(({ href, label, icon: Icon }) => (
+          {rest.map(({ href, label, icon: Icon, also }) => (
             <li key={href}>
-              <Link href={href} onClick={() => setIsOpen(false)} aria-current={isAt(pathname, href) ? "page" : undefined} className="panel flex h-full flex-col gap-3 p-4 font-medium aria-[current=page]:!bg-role-soft">
+              <Link href={href} onClick={() => setIsOpen(false)} aria-current={isOn(pathname, { href, label, icon: Icon, also }) ? "page" : undefined} className="panel flex h-full flex-col gap-3 p-4 font-medium aria-[current=page]:!bg-role-soft">
                 <Icon className="size-5.5 text-role" aria-hidden />
                 {label}
               </Link>
@@ -223,6 +227,7 @@ export const Shell = ({ me, small, children }: { me: Me; small: boolean; childre
       </div>
       <Offline />
       <main id="content" className="mx-auto max-w-[1320px] px-4 pb-32 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+        <Alerts me={me} />
         {children}
       </main>
       <Dock me={me} counts={counts} />

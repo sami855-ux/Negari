@@ -262,6 +262,14 @@ test("without anyone on call, the officers of the area hear the alert", async ()
   assert.equal((await officer.get("/reports/alerts")).data.length, 0)
 })
 
+test("an administrator can answer every alert they see", async () => {
+  const { id } = await send(hana, { isUrgent: true })
+  assert.equal((await admin.get("/reports/alerts")).data[0].id, id)
+  const answered = await step(admin, id, "answer-alert")
+  assert.equal(answered.alert.answeredBy.username, "admin")
+  assert.equal((await admin.get("/reports/alerts")).data.length, 0)
+})
+
 test("proof shows if the photo was taken at the place and after the work began", async () => {
   const { id } = await send(hana)
   await toWorker(id)

@@ -24,7 +24,7 @@ test("a report travels from a resident to an officer, a worker and back", async 
   await dawit.getByRole("dialog").getByRole("button", { name: "Verify" }).click()
   await dawit.getByRole("button", { name: "Give to a worker" }).click()
   await dawit.getByRole("dialog").getByText("Abebe Worku").click()
-  await dawit.getByRole("dialog").getByRole("button", { name: "Give to a worker" }).click()
+  await dawit.getByRole("dialog").getByRole("button", { name: "Give it to them" }).click()
   await expect(dawit.getByText("Waiting for the worker to start.")).toBeVisible()
 
   const abebe = await as("abebe")

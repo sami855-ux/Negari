@@ -1,14 +1,16 @@
 import { AlarmClock, CloudUpload, EyeOff, Languages, type LucideIcon, RotateCcw, ThumbsUp } from "lucide-react"
 import type { ReactNode } from "react"
+import { AnyPhone } from "@/components/landing/any-phone"
 import { Phone } from "@/components/landing/phone"
 import { Sides } from "@/components/landing/sides"
 import { Street } from "@/components/landing/street"
 import { TrackForm } from "@/components/landing/track-form"
 import { ReportMap } from "@/components/map"
+import { PlanCard } from "@/components/plans/plan-card"
 import { LinkButton } from "@/components/ui/button"
 import { duration } from "@/lib/format"
 import { getPublic } from "@/lib/session"
-import type { Status } from "@/lib/types"
+import type { Plan, Status } from "@/lib/types"
 import citizen from "@/public/screens/citizen.webp"
 
 type Stats = { resolved: number; open: number; regions: number; medianHours: number | null }
@@ -38,7 +40,12 @@ const Figure = ({ value, label, color }: { value: string; label: string; color: 
 )
 
 const HomePage = async () => {
-  const [stats, pins] = await Promise.all([getPublic<Stats>("/stats"), getPublic<Pin[]>("/reports")])
+  const [stats, pins, plans, config] = await Promise.all([
+    getPublic<Stats>("/stats"),
+    getPublic<Pin[]>("/reports"),
+    getPublic<Plan[]>("/plans"),
+    getPublic<{ smsNumber: string | null; telegramBot: string | null }>("/config"),
+  ])
   return (
     <main className="space-y-24 pb-10 lg:space-y-36">
       <section className="relative mx-3 -mt-20 flex h-[calc(100dvh-1.5rem)] max-h-[66rem] min-h-[max(43rem,calc(31.5rem+22.5vw))] flex-col items-center overflow-hidden rounded-[2.25rem] bg-[linear-gradient(#06301f,#0a5636_48%,#1c8d5d_82%)] px-5 pt-[clamp(7.25rem,16.5vh,9.5rem)] text-center text-white">
@@ -65,6 +72,8 @@ const HomePage = async () => {
         <Sides />
       </section>
 
+      {config && <AnyPhone {...config} />}
+
       {stats && pins && pins.length > 0 && (
         <section id="map" className={wide}>
           <div className="mb-10 flex flex-wrap items-end justify-between gap-x-16 gap-y-8 lg:mb-12">
@@ -76,14 +85,26 @@ const HomePage = async () => {
             </dl>
           </div>
           <div className="h-[34rem] max-h-[80dvh]">
-            <ReportMap className="!rounded-[2.25rem]" scroll={false} points={pins.map(({ code, category, ...pin }) => ({ key: code, note: category, href: `/track?code=${code}`, ...pin }))} />
+            <ReportMap className="!rounded-[2.25rem]" scroll={false} plans={plans ?? []} points={pins.map(({ code, category, ...pin }) => ({ key: code, note: category, href: `/track?code=${code}`, ...pin }))} />
           </div>
+          {Boolean(plans?.length) && (
+            <div className="mt-14">
+              <h3 className="mb-6 text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.03em]">Planned work</h3>
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {plans!.slice(0, 3).map((plan) => (
+                  <li key={plan.id} className="rounded-4xl bg-fill p-6">
+                    <PlanCard plan={plan} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 
       <section className={wide}>
         <Title className="mb-10 max-w-[14ch] lg:mb-14">Made for how things really go</Title>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {DETAILS.map(([Icon, question, answer]) => (
             <div key={question} className="rounded-4xl bg-fill p-7 sm:p-8">
               <Icon className="size-8 text-role" strokeWidth={1.75} aria-hidden />

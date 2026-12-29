@@ -41,7 +41,7 @@ export const Performance = () => {
       ) : !data ? (
         <Rows />
       ) : data.length ? (
-        <ul className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="stagger grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.map((officer) => (
             <li key={officer.id} className="panel flex flex-col gap-6 p-6">
               <Link href={`/people/${officer.id}`} className="group flex items-center gap-4 rounded-2xl">

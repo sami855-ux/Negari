@@ -22,7 +22,7 @@ const account = (req) => {
   return (token && readToken(token)?.sub) || ip(req)
 }
 
-export const apiLimit = limit(1, 300, { keyGenerator: account })
+export const apiLimit = limit(1, 600, { keyGenerator: account })
 export const loginLimit = limit(15, 8, {
   inTests: true,
   skipSuccessfulRequests: true,

@@ -70,6 +70,34 @@ export const useFilters = () => {
   return { get, set, page: Number(get("page")) || 1 }
 }
 
+export type Position = { latitude: number; longitude: number; accuracy: number }
+
+/** Asks the browser where it is. The answer is null while it looks and after it gave up. */
+export const usePosition = (isAsked = false) => {
+  const [position, setPosition] = useState<Position | null>(null)
+  const [state, setState] = useState<"idle" | "looking" | "found" | "failed">("idle")
+  const locate = useCallback((onFound?: (position: Position) => void) => {
+    if (!navigator.geolocation) return setState("failed")
+    setState("looking")
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: { latitude, longitude, accuracy } }) => {
+        const found = { latitude, longitude, accuracy }
+        setPosition(found)
+        setState("found")
+        onFound?.(found)
+      },
+      () => setState("failed"),
+      { enableHighAccuracy: true, timeout: 12_000 }
+    )
+  }, [])
+  useEffect(() => {
+    if (!isAsked) return
+    const timer = setTimeout(() => locate())
+    return () => clearTimeout(timer)
+  }, [isAsked, locate])
+  return { position, state, locate }
+}
+
 export const useDebounced = <T>(value: T, delay = 300) => {
   const [settled, setSettled] = useState(value)
   useEffect(() => {

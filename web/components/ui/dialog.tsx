@@ -16,6 +16,7 @@ export const Dialog = ({
   title,
   description,
   wide,
+  isBare,
   children,
 }: {
   open: boolean
@@ -23,13 +24,14 @@ export const Dialog = ({
   title: string
   description?: string
   wide?: boolean
+  isBare?: boolean
   children: ReactNode
 }) => (
   <Radix.Root open={open} onOpenChange={(next) => !next && onClose()}>
     <Radix.Portal>
       <Radix.Overlay className={overlay} />
       <Radix.Content className={clsx(panel, wide ? "sm:max-w-3xl" : "sm:max-w-md")} {...(!description && { "aria-describedby": undefined })}>
-        <div className="mb-6 flex items-start justify-between gap-4">
+        <div className={clsx("flex items-start justify-between gap-4", isBare ? "h-0" : "mb-6")}>
           <div>
             <Radix.Title className="text-[22px] font-semibold leading-tight">{title}</Radix.Title>
             {description && <Radix.Description className="mt-1.5 text-[15px] text-muted">{description}</Radix.Description>}

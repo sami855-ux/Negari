@@ -3,9 +3,9 @@
 import L from "leaflet"
 import Link from "next/link"
 import { useEffect } from "react"
-import { Marker, Polygon, Popup, useMap } from "react-leaflet"
-import { STATUSES, STATUS_COLORS } from "@/lib/format"
-import type { Region, Status } from "@/lib/types"
+import { Circle, Marker, Polygon, Popup, useMap } from "react-leaflet"
+import { STATUSES, STATUS_COLORS, span } from "@/lib/format"
+import type { Plan, Region, Status } from "@/lib/types"
 import { BaseMap, type Spot, dot } from "./base"
 
 export type MapPoint = Spot & { key: string; title: string; status: Status; note?: string | null; href?: string }
@@ -30,6 +30,7 @@ const Fit = ({ points }: { points: Spot[] }) => {
 const ReportMap = ({
   points,
   regions = [],
+  plans = [],
   className,
   scroll,
   activeKey,
@@ -37,6 +38,7 @@ const ReportMap = ({
 }: {
   points: MapPoint[]
   regions?: Pick<Region, "id" | "name" | "polygon">[]
+  plans?: Plan[]
   className?: string
   scroll?: boolean
   activeKey?: string | null
@@ -52,6 +54,20 @@ const ReportMap = ({
     />
     {regions.map((region) => (
       <Polygon key={region.id} positions={toLatLng(region)} pathOptions={{ color: "var(--role)", weight: 1.5, fillOpacity: 0.05 }} interactive={false} />
+    ))}
+    {plans.map((plan) => (
+      <Circle
+        key={plan.id}
+        center={[plan.latitude, plan.longitude]}
+        radius={plan.radius}
+        pathOptions={{ color: "var(--color-warn)", weight: 2, dashArray: plan.state === "NOW" ? undefined : "6 7", fillColor: "#e0a100", fillOpacity: 0.16 }}
+      >
+        <Popup>
+          <strong className="block text-base font-semibold leading-snug text-ink">{plan.title}</strong>
+          <span className="mt-0.5 block text-sm text-muted">{span(plan.startsAt, plan.endsAt)}</span>
+          {plan.description && <span className="mt-1.5 block text-sm text-ink">{plan.description}</span>}
+        </Popup>
+      </Circle>
     ))}
     {points.map((point) => (
       <Marker

@@ -165,6 +165,7 @@ test("the apps learn what this server offers", async () => {
     allowAnonymous: false,
     reopenDays: 14,
     emergencyNumbers: [],
+    proofRadius: 200,
     voiceNotes: false,
     phoneNumbers: true,
     smsNumber: null,

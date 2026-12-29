@@ -19,7 +19,7 @@ export const useMe = () => {
 export const useSocket = () => useContext(SocketContext)
 
 export const noticeLink = ({ metadata }: Notice) =>
-  metadata.reportId ? `/reports/${metadata.reportId}` : metadata.userId ? `/messages?with=${metadata.userId}` : null
+  metadata.reportId ? `/reports/${metadata.reportId}` : metadata.planId ? "/planned" : metadata.userId ? `/messages?with=${metadata.userId}` : null
 
 export const Live = ({ me, children }: { me: Me; children: ReactNode }) => {
   const client = useQueryClient()
@@ -56,6 +56,7 @@ export const Live = ({ me, children }: { me: Me; children: ReactNode }) => {
       refresh("/notifications")
     })
     live.on("report", () => refresh("/reports", "/stats"))
+    live.on("alert", () => refresh("/reports/alerts"))
     live.on("comment", ({ reportId }) => refresh(`/reports/${reportId}/comments`))
     for (const event of ["message", "message:read", "message:deleted", "presence"]) live.on(event, () => refresh("/messages"))
     return () => {

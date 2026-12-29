@@ -2,7 +2,7 @@
 
 import type { LatLng } from "leaflet"
 import { useEffect, useMemo, useRef } from "react"
-import { Marker, useMap, useMapEvents } from "react-leaflet"
+import { Circle, Marker, useMap, useMapEvents } from "react-leaflet"
 import { ADDIS, BaseMap, type Spot, dot } from "./base"
 
 const Follow = ({ value, onChange }: { value: Spot | null; onChange: (spot: Spot) => void }) => {
@@ -28,11 +28,12 @@ const Follow = ({ value, onChange }: { value: Spot | null; onChange: (spot: Spot
   return null
 }
 
-const PlacePicker = ({ value, onChange }: { value: Spot | null; onChange: (spot: Spot) => void }) => {
-  const icon = useMemo(() => dot("#0b7a4b", 30), [])
+const PlacePicker = ({ value, onChange, radius }: { value: Spot | null; onChange: (spot: Spot) => void; radius?: number }) => {
+  const icon = useMemo(() => dot("var(--role)", 30), [])
   return (
     <BaseMap center={value ? [value.latitude, value.longitude] : ADDIS} className="cursor-crosshair">
       <Follow value={value} onChange={onChange} />
+      {value && radius && <Circle center={[value.latitude, value.longitude]} radius={radius} pathOptions={{ color: "var(--role)", weight: 2, fillOpacity: 0.14 }} interactive={false} />}
       {value && (
         <Marker
           position={[value.latitude, value.longitude]}

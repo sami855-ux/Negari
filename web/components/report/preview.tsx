@@ -73,7 +73,7 @@ export const Preview = ({ openId, ids, onOpen, onClose }: Props) => {
         </>
       }
     >
-      {openId && <ReportDetail key={openId} id={openId} isBeside onGone={onClose} />}
+      {openId && <ReportDetail key={openId} id={openId} isBeside onGone={onClose} onMoved={onOpen} />}
     </Side>
   )
 }

@@ -1,5 +1,5 @@
 import clsx from "clsx"
-import { ThumbsUp } from "lucide-react"
+import { Pause, ThumbsUp, TriangleAlert } from "lucide-react"
 import Link from "next/link"
 import type { MouseEvent } from "react"
 import { Ring } from "@/components/ring"
@@ -16,10 +16,29 @@ export const besides = (open?: (id: string) => void, id?: string) => (event: Mou
   open(id)
 }
 
-export const When = ({ report }: { report: Report }) => (
-  <span className={clsx("whitespace-nowrap text-[15px]", report.isOverdue ? "font-semibold text-danger" : "text-muted")}>{report.isOverdue ? "Late" : ago(report.createdAt)}</span>
-)
+const mark = "flex items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold"
 
+export const When = ({ report }: { report: Report }) => {
+  if (report.alert && !report.alert.answeredAt && ["PENDING", "NEEDS_MORE_INFO"].includes(report.status)) {
+    return (
+      <span className={clsx(mark, "text-danger")}>
+        <TriangleAlert className="size-4" aria-hidden />
+        Danger
+      </span>
+    )
+  }
+  if (report.hold) {
+    return (
+      <span className={clsx(mark, "text-warn")}>
+        <Pause className="size-4" aria-hidden />
+        On hold
+      </span>
+    )
+  }
+  return <span className={clsx("whitespace-nowrap text-[15px]", report.isOverdue ? "font-semibold text-danger" : "text-muted")}>{report.isOverdue ? "Late" : ago(report.createdAt)}</span>
+}
+
+/** One entry can stand for several reports, and for people who said they have the problem too. */
 export const Voices = ({ count }: { count: number }) =>
   count > 0 ? (
     <span className="flex shrink-0 items-center gap-1" title="People with the same problem">

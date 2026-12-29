@@ -1,20 +1,19 @@
 import env from "../../config/env.js"
 import prisma from "../../lib/prisma.js"
-import { emitTo } from "../../realtime/socket.js"
 import { notify } from "../../services/notify.js"
 import { findEveryoneNear, findOnCall, withDeputies } from "../../services/people.js"
 import { sendSms } from "../../services/sms.js"
 import { TEXTS } from "../../services/texts.js"
-import { addEvent, meta } from "./reports.move.js"
+import { addEvent, meta, refreshAlerts } from "./reports.move.js"
 import { codeOf } from "./reports.present.js"
 
 const tell = async (report, userIds) => {
   await notify(userIds, { type: "DANGER", title: TEXTS.danger.title, message: report.title, metadata: meta(report) })
-  userIds.forEach((userId) => emitTo(userId, "alert", { id: report.id }))
+  await refreshAlerts({ id: report.id, alertTo: userIds })
   if (!env.has.sms) return
   const people = await prisma.user.findMany({ where: { id: { in: userIds }, phone: { not: null } }, select: { phone: true } })
   const place = report.location?.address ?? report.location?.region
-  const text = `Negari alert ${codeOf(report.number)}: ${report.title.slice(0, 60)}${place ? `, ${place.slice(0, 40)}` : ""}. ${env.FRONTEND_URL}/app/reports/${report.id}`
+  const text = `Negari alert ${codeOf(report.number)}: ${report.title.slice(0, 60)}${place ? `, ${place.slice(0, 40)}` : ""}. ${env.FRONTEND_URL}/reports/${report.id}`
   await Promise.all(people.map(({ phone }) => sendSms(phone, text)))
 }
 

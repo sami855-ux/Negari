@@ -63,7 +63,7 @@ export const actionsFor = (report, user, can, settings) => {
   }
   if (handles(report, user)) {
     const waiting = ["PENDING", "NEEDS_MORE_INFO"].includes(status)
-    add(isOpen && isWaitingFor(report, user), "answer-alert")
+    add(isOpen && report.isDanger && Boolean(report.alertedAt) && !report.alertAnsweredAt, "answer-alert")
     add(can.canVerifyReports && (waiting || status === "REJECTED"), "verify")
     add(can.canVerifyReports && status === "PENDING", "request-info")
     add(can.canVerifyReports && (waiting || status === "VERIFIED"), "reject")

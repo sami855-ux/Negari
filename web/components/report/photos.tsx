@@ -116,15 +116,18 @@ type PickerProps = {
   hint?: string
   video?: File[]
   onVideo?: (video: File[]) => void
+  /** Keeps what the camera wrote into the photo: when and where it was taken. */
+  isExact?: boolean
 }
 
-export const PhotoPicker = ({ files, onChange, max = 5, label, hint, video = NONE, onVideo }: PickerProps) => {
+export const PhotoPicker = ({ files, onChange, max = 5, label, hint, video = NONE, onVideo, isExact }: PickerProps) => {
   const previews = usePreviews(files)
   const [clip] = usePreviews(video)
   const [isOver, setIsOver] = useState(false)
 
   const addPhotos = async (chosen: File[]) => {
-    const smaller = await Promise.all(chosen.filter(({ type }) => type.startsWith("image/")).map(shrink))
+    const pictures = chosen.filter(({ type }) => type.startsWith("image/"))
+    const smaller = await Promise.all(pictures.map((file) => (isExact && file.size <= PHOTO_MB * MB ? file : shrink(file))))
     const good = smaller.filter(({ size }) => size <= PHOTO_MB * MB)
     if (good.length < chosen.length) toast.error(`Choose photos of up to ${PHOTO_MB} MB`)
     onChange([...files, ...good].slice(0, max))

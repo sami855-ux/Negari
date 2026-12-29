@@ -1,8 +1,13 @@
 import bcrypt from "bcrypt"
 import prisma from "../src/lib/prisma.js"
+import { fromLocal, localTime } from "../src/lib/time.js"
 
 const HOUR = 3_600_000
 const ago = (hours) => new Date(Date.now() - hours * HOUR)
+const at = (days, hour) => {
+  const { year, month, dayOfMonth } = localTime(ago(-24 * days))
+  return fromLocal(year, month, dayOfMonth, hour * 60)
+}
 const SLA = { CRITICAL: 24, HIGH: 72, MEDIUM: 168, LOW: 336 }
 
 const CATEGORIES = [
@@ -124,13 +129,13 @@ if (SEED_DEMO === "true") {
     const officer = officers[officerIndex]
     const worker = workers.find(({ username, regionId }) => (name ? username === name : regionId === zone.id))
     const reporter = citizens[index % citizens.length]
-    const at = ago(sent)
-    const later = (hours) => new Date(at.getTime() + hours * HOUR)
+    const sentAt = ago(sent)
+    const later = (hours) => new Date(sentAt.getTime() + hours * HOUR)
     const isPast = (...names) => names.includes(status)
     const verified = isPast("VERIFIED", "IN_PROGRESS", "RESOLVED")
     const assigned = Boolean(name) || isPast("IN_PROGRESS", "RESOLVED")
     const started = isPast("IN_PROGRESS", "RESOLVED")
-    const events = [{ type: "REPORTED", actorId: reporter.id, actorRole: "CITIZEN", createdAt: at }]
+    const events = [{ type: "REPORTED", actorId: reporter.id, actorRole: "CITIZEN", createdAt: sentAt }]
     const add = (type, person, hours, note) =>
       events.push({ type, actorId: person.id, actorRole: person.role, createdAt: later(hours), note })
     if (verified) add("VERIFIED", officer, Math.min(2, sent / 3))
@@ -146,12 +151,12 @@ if (SEED_DEMO === "true") {
         description,
         severity,
         status,
-        createdAt: at,
+        createdAt: sentAt,
         dueAt: later(SLA[severity]),
         isAnonymous: index % 7 === 3,
         channel,
         isApproximate: channel === "SMS",
-        handedAt: at,
+        handedAt: sentAt,
         verifiedAt: verified ? later(2) : null,
         assignedAt: assigned ? later(3) : null,
         inProgressAt: status === "IN_PROGRESS" ? later(6) : null,
@@ -188,9 +193,9 @@ if (SEED_DEMO === "true") {
   const sign = await find("Street sign bent into the road")
   await prisma.report.update({
     where: { id: sign.id },
-    data: { heldAt: ago(20), holdReason: "PARTS", holdNote: "The new post comes from the workshop on Thursday.", holdUntil: ago(-48) },
+    data: { heldAt: ago(20), holdReason: "PARTS", holdNote: "The new post is still at the workshop.", holdUntil: at(2, 18) },
   })
-  await note(sign, "HELD", workers[0], 20, { label: "PARTS", note: "The new post comes from the workshop on Thursday." })
+  await note(sign, "HELD", workers[0], 20, { label: "PARTS", note: "The new post is still at the workshop." })
 
   const manhole = await find("Open manhole on the school route")
   await prisma.report.update({
@@ -203,6 +208,25 @@ if (SEED_DEMO === "true") {
   const tree = await find("Fallen tree blocks the footpath")
   await prisma.report.update({ where: { id: tree.id }, data: { proof: { place: "AT", distance: 14, source: "PHOTO", takenAt: ago(190), isOld: false } } })
 
+  const teams = await prisma.team.findMany()
+  const teamOf = (name) => teams.find((team) => team.name === name)
+  await prisma.report.updateMany({ where: { categoryId: categories.Roads, regionId: bole.id }, data: { teamId: teamOf("Road crew").id } })
+
+  const leak = await find("Water pipe leaking onto the road")
+  await prisma.report.update({
+    where: { id: leak.id },
+    data: {
+      teamId: teamOf("Water utility").id,
+      status: "IN_PROGRESS",
+      inProgressAt: ago(20),
+      dueAt: ago(-30),
+      partner: { sentAt: ago(26), acceptedAt: ago(20), reference: "WO-2214", promisedAt: at(1, 18) },
+    },
+  })
+  await note(leak, "SENT_TO_PARTNER", officers[0], 26, { label: "Water utility" })
+  await note(leak, "PARTNER_ACCEPTED", null, 20, { label: "Water utility" })
+  await note(leak, "PROGRESS", null, 6, { label: "Water utility", note: "The valve is closed. We dig tomorrow morning." })
+
   const everyDay = [0, 1, 2, 3, 4, 5, 6]
   await prisma.shift.createMany({
     data: [
@@ -210,13 +234,13 @@ if (SEED_DEMO === "true") {
       { userId: officers[1].id, days: everyDay, startsAt: 19 * 60, endsAt: 7 * 60 },
     ],
   })
-  const plan = (title, description, category, area, latitude, longitude, radius, place, start, length) =>
+  const plan = (title, description, category, area, latitude, longitude, radius, place, startsAt, endsAt) =>
     prisma.plannedWork.create({
-      data: { title, description, categoryId: categories[category], regionId: area.id, latitude, longitude, radius, place, startsAt: ago(-start), endsAt: ago(-start - length), createdById: officers[0].id },
+      data: { title, description, categoryId: categories[category], regionId: area.id, latitude, longitude, radius, place, startsAt, endsAt, createdById: officers[0].id },
     })
-  await plan("Water is off for a new pipe", "Please keep some water ready for the day.", "Water and drainage", bole, 8.9995, 38.788, 700, "Between Edna Mall and Rwanda Street", 40, 9)
-  await plan("New surface on Cameroon Street", "One lane stays open. Buses stop at the corner.", "Roads", bole, 9.0062, 38.7988, 400, "Cameroon Street", 112, 60)
-  await plan("Power is off while poles are changed", null, "Electricity", arada, 9.0355, 38.753, 500, "Piassa", -2, 7)
+  await plan("Water is off for a new pipe", "Please keep some water ready for the day.", "Water and drainage", bole, 8.9995, 38.788, 700, "Between Edna Mall and Rwanda Street", at(2, 8), at(2, 17))
+  await plan("New surface on Cameroon Street", "One lane stays open. Buses stop at the corner.", "Roads", bole, 9.0062, 38.7988, 400, "Cameroon Street", at(5, 7), at(7, 18))
+  await plan("Power is off while poles are changed", null, "Electricity", arada, 9.0355, 38.753, 500, "Piassa", at(0, 0), at(0, 23.5))
 
   await prisma.systemSetting.create({
     data: {

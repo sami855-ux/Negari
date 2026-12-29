@@ -14,6 +14,20 @@ export type EventType =
   | "CONFIRMED"
   | "REOPENED"
   | "ESCALATED"
+  | "ALERTED"
+  | "ALERT_ANSWERED"
+  | "HELD"
+  | "RESUMED"
+  | "HANDED_BACK"
+  | "MOVED"
+  | "MERGED"
+  | "SEPARATED"
+  | "SENT_TO_PARTNER"
+  | "PARTNER_ACCEPTED"
+  | "PARTNER_DECLINED"
+export type HoldReason = "PARTS" | "WEATHER" | "ACCESS" | "OTHER_CREW" | "SAFETY" | "OTHER"
+export type CostKind = "MATERIAL" | "LABOR" | "TRANSPORT" | "OTHER"
+export type TeamKind = "INTERNAL" | "PARTNER"
 export type Permissions = Record<string, boolean>
 
 export type Person = { id: string; username: string; profilePicture: string | null; role: Role }
@@ -22,9 +36,14 @@ export type Polygon = { type: "Polygon"; coordinates: Ring[] }
 
 export type Me = Person & {
   email: string | null
+  phone: string | null
+  hasPassword: boolean
   locale: string
   createdAt: string
   region: { id: string; name: string; polygon: Polygon } | null
+  team: { id: string; name: string } | null
+  away: { from: string; until: string | null; isNow: boolean; deputy: Pick<Person, "id" | "username" | "profilePicture"> | null } | null
+  standsInFor: { id: string; username: string; until: string | null }[]
   permissions: Permissions
 }
 
@@ -35,7 +54,9 @@ export type Category = {
   icon: string | null
   color: string | null
   reportCount: number
+  team: { id: string; name: string; kind: TeamKind } | null
 }
+export type CategoryMarkOf = Pick<Category, "id" | "name" | "icon" | "color">
 
 export type Region = {
   id: string
@@ -44,6 +65,56 @@ export type Region = {
   officers: Person[]
   workers: Person[]
   openReports: number
+  budget: number | null
+}
+
+export type Team = {
+  id: string
+  name: string
+  kind: TeamKind
+  email: string | null
+  phone: string | null
+  lead: Person | null
+  members: (Person & { awayFrom: string | null; awayUntil: string | null })[]
+  categories: CategoryMarkOf[]
+  openReports: number
+}
+
+export type Shift = {
+  id: string
+  days: number[]
+  startsAt: number
+  endsAt: number
+  isNow: boolean
+  user: Person & { hasPhone: boolean; isAway: boolean }
+  region: { id: string; name: string } | null
+}
+
+export type Plan = {
+  id: string
+  title: string
+  description: string | null
+  category: CategoryMarkOf | null
+  region: { id: string; name: string } | null
+  startsAt: string
+  endsAt: string
+  latitude: number
+  longitude: number
+  radius: number
+  place: string | null
+  state: "PLANNED" | "NOW" | "DONE" | "CANCELLED"
+}
+
+export type Cost = {
+  id: string
+  kind: CostKind
+  name: string
+  quantity: number
+  unit: string | null
+  unitPrice: number
+  total: number
+  addedBy: Person | null
+  createdAt: string
 }
 
 export type Feedback = {
@@ -60,6 +131,7 @@ export type TrailEvent = {
   type: EventType
   role: Role | null
   actor?: Person | null
+  label?: string | null
   note?: string | null
   images?: string[]
   createdAt: string
@@ -81,6 +153,13 @@ export type Action =
   | "delete"
   | "withdraw"
   | "support"
+  | "answer-alert"
+  | "hold"
+  | "resume"
+  | "hand-back"
+  | "merge"
+  | "separate"
+  | "cost"
 
 export type Report = {
   id: string
@@ -94,16 +173,30 @@ export type Report = {
   resolutionImages: string[]
   resolutionNote: string | null
   location: { latitude: number; longitude: number; address: string | null; city: string | null; area: string | null }
-  category: Pick<Category, "id" | "name" | "icon" | "color"> | null
+  category: CategoryMarkOf | null
   region: { id: string; name: string } | null
   createdAt: string
   resolvedAt: string | null
   supportCount: number
+  joinedCount: number
+  hold: { since: string; reason: HoldReason; until: string | null; note?: string | null } | null
   isSupported: boolean
   isMine: boolean
   distance?: number
   isAnonymous?: boolean
   isPublic?: boolean
+  channel?: "APP" | "SMS" | "TELEGRAM"
+  isApproximate?: boolean
+  isDanger?: boolean
+  alert?: { at: string; answeredAt: string | null; answeredBy: Person | null } | null
+  joinedTo?: { id: string; code: string; title: string } | null
+  team?: { id: string; name: string; kind: TeamKind } | null
+  partner?: { name: string | null; sentAt: string; acceptedAt?: string; reference?: string | null; promisedAt?: string | null } | null
+  partnerLink?: string
+  proof?: { place: "AT" | "FAR" | "UNKNOWN"; distance?: number | null; source?: "PHOTO" | "PHONE" | null; takenAt?: string | null; isOld?: boolean } | null
+  similar?: Report[]
+  costs?: Cost[]
+  costTotal?: number
   reporter?: Person | null
   officer?: Person | null
   worker?: Person | null
@@ -143,7 +236,7 @@ export type Notice = {
   type: string
   title: string
   message: string
-  metadata: { reportId?: string; userId?: string; code?: string }
+  metadata: { reportId?: string; userId?: string; code?: string; planId?: string }
   isRead: boolean
   createdAt: string
 }
@@ -163,6 +256,11 @@ export type Conversation = { id: string; with: Contact; last: Message; unread: n
 
 export type User = Person & {
   email: string | null
+  phone: string | null
+  team: { id: string; name: string } | null
+  awayFrom: string | null
+  awayUntil: string | null
+  deputy: Person | null
   isActive: boolean
   isVerified: boolean
   isOnline: boolean

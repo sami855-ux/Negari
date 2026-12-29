@@ -10,7 +10,7 @@ import { useMe } from "@/components/shell/live"
 import { Empty, Failed, PageHeader, Rows, StatusDot, StatusTag, Switcher } from "@/components/ui/bits"
 import { STATUSES, count, place } from "@/lib/format"
 import { useGet, useList } from "@/lib/hooks"
-import type { Region, Report, Status } from "@/lib/types"
+import type { Plan, Region, Report, Status } from "@/lib/types"
 import Link from "next/link"
 import { ReportMap } from "."
 
@@ -27,6 +27,8 @@ export const MapView = () => {
   const statuses: Status[] = view === "fixed" ? ["RESOLVED"] : isCitizen || me.role === "WORKER" ? ["VERIFIED", "IN_PROGRESS"] : OPEN
   const { data, error, isPending, refetch } = useList<Report>(`${isCitizen ? "/reports/feed" : "/reports"}?status=${statuses.join(",")}&pageSize=100`)
   const regions = useGet<Region[]>(me.role === "ADMIN" ? "/regions" : null)
+  const plans = useList<Plan>("/plans?state=upcoming&pageSize=100")
+  const planned = view === "open" ? (plans.data?.data ?? []) : []
   const shown = regions.data ?? (me.region && me.role === "OFFICER" ? [me.region] : [])
   const reports = data?.data ?? []
   const pick = (id: string) => (matchMedia("(min-width: 1024px)").matches ? open(id) : router.push(`/reports/${id}`))
@@ -50,11 +52,12 @@ export const MapView = () => {
       {error ? (
         <Failed error={error} retry={refetch} />
       ) : (
-        <div className="grid gap-x-8 gap-y-6 lg:h-[calc(100dvh-16.5rem)] lg:min-h-110 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:h-[calc(100dvh-16.5rem)] lg:min-h-110 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <div className="relative h-[52dvh] min-h-80 lg:order-2 lg:h-auto">
             <ReportMap
               className="!rounded-4xl"
               regions={shown}
+              plans={planned}
               activeKey={pointed ?? openId}
               onPick={pick}
               points={reports.map(({ id, title, status, location }) => ({ key: id, title, status, latitude: location.latitude, longitude: location.longitude }))}
@@ -67,6 +70,12 @@ export const MapView = () => {
                     {STATUSES[status]}
                   </li>
                 ))}
+                {planned.length > 0 && (
+                  <li className="flex items-center gap-2">
+                    <span className="size-3 rounded-full border-2 border-dashed border-warn" aria-hidden />
+                    Planned work
+                  </li>
+                )}
               </ul>
             )}
           </div>

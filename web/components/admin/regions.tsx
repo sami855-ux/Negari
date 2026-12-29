@@ -8,8 +8,8 @@ import type { Corner } from "@/components/map/region-editor"
 import { Avatar, Empty, Failed, PageHeader, Skeleton } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
 import { Confirm, Dialog, DialogActions } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/field"
-import { count } from "@/lib/format"
+import { Input, Picks } from "@/components/ui/field"
+import { count, money } from "@/lib/format"
 import { useGet, useList, useSend } from "@/lib/hooks"
 import type { Region, User } from "@/lib/types"
 
@@ -23,10 +23,10 @@ const RegionForm = ({ region, others, onClose }: { region: Region | null; others
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const ring = [...corners, corners[0]].map(([lat, lng]) => [lng, lat])
-    const body = { name: new FormData(event.currentTarget).get("name"), polygon: { type: "Polygon", coordinates: [ring] }, officerIds }
+    const { name, budget } = Object.fromEntries(new FormData(event.currentTarget))
+    const body = { name, budget: budget ? Number(budget) : null, polygon: { type: "Polygon", coordinates: [ring] }, officerIds }
     send(region ? { path: `/regions/${region.id}`, method: "PATCH", body } : { path: "/regions", body })
   }
-  const toggle = (id: string) => setOfficerIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]))
   return (
     <form onSubmit={submit} className="space-y-5">
       <Input label="Name" name="name" defaultValue={region?.name} maxLength={80} required error={fields.name} />
@@ -46,23 +46,15 @@ const RegionForm = ({ region, others, onClose }: { region: Region | null; others
           {corners.length < 3 ? "Click the map to mark the corners, one after another." : "Drag a corner to move it. Click it to remove it."}
         </p>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-[15px] font-medium">Officers</legend>
-        <div className="flex flex-wrap gap-2">
-          {officers.data?.data.map((officer) => (
-            <label
-              key={officer.id}
-              className="flex cursor-pointer items-center gap-2.5 rounded-full bg-field py-1.5 pl-1.5 pr-5 font-medium transition-colors hover:bg-press has-checked:bg-role has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-role"
-            >
-              <input type="checkbox" className="sr-only" checked={officerIds.includes(officer.id)} onChange={() => toggle(officer.id)} />
-              <Avatar person={officer} size="sm" />
-              {officer.username}
-            </label>
-          ))}
-          {officers.data?.data.length === 0 && <p className="text-[15px] text-muted">No officers yet. Invite one under People.</p>}
-        </div>
-        <p className="mt-2 text-sm text-muted">New reports from this area go to whoever has the least to do.</p>
-      </fieldset>
+      <Picks label="Officers" hint="New reports from this area go to whoever has the least to do." options={officers.data?.data} value={officerIds} onChange={setOfficerIds} empty="No officers yet. Invite one under People.">
+        {(officer) => (
+          <>
+            <Avatar person={officer} size="sm" />
+            {officer.username}
+          </>
+        )}
+      </Picks>
+      <Input label="Budget for a year, in birr (optional)" name="budget" type="number" min={0} step="any" defaultValue={region?.budget ?? ""} error={fields.budget} />
       <DialogActions onClose={onClose}>
         <Button type="submit" busy={isPending} disabled={corners.length < 3}>
           {region ? "Save" : "Add region"}
@@ -102,6 +94,7 @@ export const Regions = () => {
                         {count(region.openReports, "open report")}
                       </Link>
                       , {count(region.workers.length, "worker")}
+                      {region.budget !== null && `, ${money(region.budget)} a year`}
                     </p>
                   </div>
                   <div className="-mr-2 -mt-1 flex">

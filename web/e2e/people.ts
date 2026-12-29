@@ -14,7 +14,7 @@ const signIn = async (browser: Browser, name: string, options = {}): Promise<Pag
   const context = await browser.newContext(options)
   await prepare(context)
   const page = await context.newPage()
-  const response = await context.request.post("/api/auth/login", { data: { email: `${name}@demo.negari.et`, password: "Negari-demo-1" } })
+  const response = await context.request.post("/api/auth/login", { data: { contact: `${name}@demo.negari.et`, password: "Negari-demo-1" } })
   expect(response.ok(), await response.text()).toBe(true)
   return page
 }

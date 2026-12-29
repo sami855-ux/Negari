@@ -3,7 +3,7 @@ import { expect, test } from "./people"
 test("visitors sign in first and land where they wanted to go", async ({ page }) => {
   await page.goto("/reports?status=PENDING")
   await expect(page).toHaveURL(/\/login\?next=/)
-  await page.getByLabel("Email").fill("dawit@demo.negari.et")
+  await page.getByLabel(/^Email/).fill("dawit@demo.negari.et")
   await page.getByLabel("Password", { exact: true }).fill("wrong-password")
   await page.getByRole("button", { name: "Sign in" }).click()
   await expect(page.getByRole("alert").filter({ hasText: /\w/ })).toBeVisible()
@@ -15,24 +15,36 @@ test("visitors sign in first and land where they wanted to go", async ({ page })
 test("a new account waits for the code from the email", async ({ page }) => {
   await page.goto("/signup")
   await page.getByLabel("Name").fill("Sara Lemma")
-  await page.getByLabel("Email").fill(`sara.${Date.now()}@demo.negari.et`)
+  await page.getByLabel(/^Email/).fill(`sara.${Date.now()}@demo.negari.et`)
   await page.getByLabel("Password", { exact: true }).fill("Long-enough-1")
   await page.getByRole("button", { name: "Create account" }).click()
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible()
+})
+
+test("a phone number is enough for an account", async ({ page }) => {
+  const number = `09${String(Date.now()).slice(-8)}`
+  await page.goto("/signup")
+  await page.getByLabel("Name").fill("Mimi Assefa")
+  await page.getByLabel("Email or phone number").fill(number)
+  await page.getByLabel("Password", { exact: true }).fill("Long-enough-1")
+  await page.getByRole("button", { name: "Create account" }).click()
+  await expect(page.getByRole("heading", { name: "Check your messages" })).toBeVisible()
+  await page.getByLabel(/code/i).first().fill("000000")
+  await expect(page.getByRole("alert").filter({ hasText: /\w/ })).toBeVisible()
 })
 
 test("each role sees its own menu", async ({ as }) => {
   const menus = {
     hana: ["Home", "My reports", "Around you", "Messages", "Notifications", "Help"],
     abebe: ["Today", "Tasks", "Map", "Messages", "Notifications", "Help"],
-    dawit: ["Overview", "Reports", "Map", "Messages", "Notifications", "Feedback", "Help"],
+    dawit: ["Overview", "Reports", "Map", "Messages", "Notifications", "Planned work", "Trouble spots", "Costs", "Feedback", "On call", "Help"],
   }
   for (const [name, labels] of Object.entries(menus)) {
     const page = await as(name)
     await page.goto("/people")
     await expect(page).toHaveURL(/\/dashboard$/)
     for (const label of labels) await expect(page.getByRole("complementary").getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible()
-    await expect(page.getByRole("complementary").getByRole("link", { name: "Settings" })).toHaveCount(0)
+    await expect(page.getByRole("complementary").getByRole("link", { name: "Setup" })).toHaveCount(0)
   }
 })
 

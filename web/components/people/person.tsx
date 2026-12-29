@@ -11,9 +11,9 @@ import { Button, LinkButton } from "@/components/ui/button"
 import { Confirm } from "@/components/ui/dialog"
 import { Input, Select } from "@/components/ui/field"
 import { ApiError } from "@/lib/api"
-import { ROLES, STATUSES, ago, count, date } from "@/lib/format"
+import { ROLES, STATUSES, ago, contactOf, count, date, dayOf, isAwayNow } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
-import type { Region, Report, Role, Status, User } from "@/lib/types"
+import type { Region, Report, Role, Status, Team, User } from "@/lib/types"
 
 type Detail = User & {
   statuses: Partial<Record<Status, number>>
@@ -26,8 +26,9 @@ export const PersonDetail = ({ id }: { id: string }) => {
   const router = useRouter()
   const { data: user, error, refetch } = useGet<Detail>(`/users/${id}`)
   const regions = useGet<Region[]>(me.permissions.canViewReports ? "/regions" : null)
+  const teams = useGet<Team[]>(me.permissions.canEditUsers ? "/teams" : null)
   const [asking, setAsking] = useState<"pause" | "remove" | null>(null)
-  const save = useSend({ done: "Saved", onDone: () => setAsking(null), refresh: ["/users", "/regions"] })
+  const save = useSend({ done: "Saved", onDone: () => setAsking(null), refresh: ["/users", "/regions", "/teams"] })
   const remove = useSend({ done: "Account closed", onDone: () => router.replace("/people"), refresh: ["/users?"] })
 
   if (error instanceof ApiError && [404, 422].includes(error.status)) return <Empty icon={UserX} title="This person isn't here">The account was closed, or the link is wrong.</Empty>
@@ -48,7 +49,7 @@ export const PersonDetail = ({ id }: { id: string }) => {
           <h1 className="display text-[clamp(1.9rem,3.4vw,2.6rem)]">{user.username}</h1>
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-muted">
             <RoleTag role={user.role} />
-            <span>{user.email ?? "Signs in with Telegram"}</span>
+            <span>{contactOf(user)}</span>
             <span>Joined {date(user.createdAt)}</span>
             {user.rating && (
               <span className="flex items-center gap-2">
@@ -57,6 +58,12 @@ export const PersonDetail = ({ id }: { id: string }) => {
               </span>
             )}
             {!user.isActive && <span className="font-semibold text-danger">Paused</span>}
+            {isAwayNow(user) && (
+              <span className="font-semibold text-warn">
+                Away{user.awayUntil && ` until ${dayOf(user.awayUntil)}`}
+                {user.deputy && `, ${user.deputy.username} stands in`}
+              </span>
+            )}
           </p>
         </div>
         {!isMe && user.isActive && (
@@ -91,12 +98,12 @@ export const PersonDetail = ({ id }: { id: string }) => {
         <div className="space-y-10">
           {can.canEditUsers && !isMe && (
             <form
-              key={`${user.role}${user.region?.id}${regions.data?.length}`}
+              key={`${user.role}${user.region?.id}${user.team?.id}${regions.data?.length}${teams.data?.length}`}
               className="panel space-y-5 p-6"
               onSubmit={(event) => {
                 event.preventDefault()
-                const { username, role, regionId } = Object.fromEntries(new FormData(event.currentTarget))
-                patch({ username, regionId: regionId || null, ...(can.canAssignUserRoles && { role }) })
+                const { username, role, regionId, teamId } = Object.fromEntries(new FormData(event.currentTarget))
+                patch({ username, regionId: regionId || null, teamId: teamId || null, ...(can.canAssignUserRoles && { role }) })
               }}
             >
               <Input label="Name" name="username" defaultValue={user.username} error={save.fields.username} required />
@@ -115,6 +122,18 @@ export const PersonDetail = ({ id }: { id: string }) => {
                   </option>
                 ))}
               </Select>
+              {user.role !== "CITIZEN" && (
+                <Select label="Team" name="teamId" defaultValue={user.team?.id ?? ""}>
+                  <option value="">No team</option>
+                  {teams.data
+                    ?.filter(({ kind }) => kind === "INTERNAL")
+                    .map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
               <Button type="submit" busy={save.isPending} className="w-full">
                 Save
               </Button>

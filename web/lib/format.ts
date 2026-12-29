@@ -1,4 +1,5 @@
-import type { EventType, Report, Role, Severity, Status } from "./types"
+import { inCity, toDay } from "./clock"
+import type { CostKind, EventType, HoldReason, Report, Role, Severity, Status, TrailEvent } from "./types"
 
 export const ROLES: Record<Role, { name: string; color: string }> = {
   CITIZEN: { name: "Resident", color: "var(--color-citizen)" },
@@ -35,7 +36,18 @@ export const STATUS_COLORS: Record<Status, string> = {
 
 export const SEVERITIES: Record<Severity, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High", CRITICAL: "Critical" }
 
-export const EVENTS: Record<EventType, string> = {
+export const HOLD_REASONS: Record<HoldReason, string> = {
+  PARTS: "Waiting for parts",
+  WEATHER: "The weather is too bad",
+  ACCESS: "The place can't be reached",
+  OTHER_CREW: "Another crew has to go first",
+  SAFETY: "It isn't safe to work yet",
+  OTHER: "Another reason",
+}
+
+export const COST_KINDS: Record<CostKind, string> = { MATERIAL: "Material", LABOR: "Labor", TRANSPORT: "Transport", OTHER: "Other" }
+
+const EVENTS: Record<EventType, string> = {
   REPORTED: "Reported",
   VERIFIED: "Verified",
   INFO_REQUESTED: "More details asked for",
@@ -48,6 +60,32 @@ export const EVENTS: Record<EventType, string> = {
   CONFIRMED: "Confirmed by the resident",
   REOPENED: "Reopened",
   ESCALATED: "Past its due time",
+  ALERTED: "Alert sent to whoever is on call",
+  ALERT_ANSWERED: "Alert answered",
+  HELD: "On hold",
+  RESUMED: "Work goes on",
+  HANDED_BACK: "Handed back",
+  MOVED: "Passed on",
+  MERGED: "Joined",
+  SEPARATED: "Taken apart",
+  SENT_TO_PARTNER: "Sent to a partner",
+  PARTNER_ACCEPTED: "Accepted by the partner",
+  PARTNER_DECLINED: "Declined by the partner",
+}
+
+/** What happened, with the name or reason that belongs to it. */
+export const eventTitle = ({ type, label }: Pick<TrailEvent, "type" | "label">) => {
+  if (!label) return EVENTS[type]
+  const named: Partial<Record<EventType, string>> = {
+    HELD: `On hold: ${(HOLD_REASONS[label as HoldReason] ?? "").toLowerCase()}`,
+    MOVED: `Passed on to ${label}`,
+    MERGED: `Joined with ${label}`,
+    SEPARATED: `${label} taken out again`,
+    SENT_TO_PARTNER: `Sent to ${label}`,
+    PARTNER_ACCEPTED: `${label} accepted`,
+    PARTNER_DECLINED: `${label} can't do this`,
+  }
+  return named[type] ?? EVENTS[type]
 }
 
 export const PERMISSIONS: [string, string][] = [
@@ -61,6 +99,7 @@ export const PERMISSIONS: [string, string][] = [
   ["canRespondToFeedback", "Reply to feedback"],
   ["canManageFeedback", "Delete feedback"],
   ["canSendNotifications", "Send announcements"],
+  ["canPlanWork", "Announce planned work"],
   ["canViewUsers", "See people"],
   ["canEditUsers", "Edit people"],
   ["canSuspendUsers", "Pause and remove accounts"],
@@ -70,20 +109,32 @@ export const PERMISSIONS: [string, string][] = [
   ["canToggleSystemPolicy", "Change what roles can do"],
 ]
 
-const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" })
-const dayTime = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
-const time = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" })
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
 
-export const date = (value: string | Date) => day.format(new Date(value))
-export const dateTime = (value: string | Date) => dayTime.format(new Date(value))
-export const clock = (value: string | Date) => time.format(new Date(value))
+export const date = inCity({ day: "numeric", month: "short", year: "numeric" })
+export const dateTime = inCity({ day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+export const clock = inCity({ hour: "numeric", minute: "2-digit" })
+export const dayOf = inCity({ weekday: "short", day: "numeric", month: "short" })
+const dayAndTime = inCity({ weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+
+export const span = (from: string | Date, to: string | Date) => `${dayAndTime(from)} to ${toDay(from) === toDay(to) ? clock(to) : dayAndTime(to)}`
 
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 86_400],
   ["hour", 3600],
   ["minute", 60],
 ]
+
+/** Minutes after midnight as a time. */
+export const timeOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+
+export const money = (value: number) => `${value.toLocaleString("en", { maximumFractionDigits: 2 })} birr`
+
+/** What people sign in with. Accounts from Telegram may have neither. */
+export const contactOf = ({ email, phone }: { email: string | null; phone: string | null }) => email ?? phone ?? "Signs in with Telegram"
+
+export const isAwayNow = ({ awayFrom, awayUntil }: { awayFrom: string | null; awayUntil: string | null }) =>
+  Boolean(awayFrom) && new Date(awayFrom!) <= new Date() && (!awayUntil || new Date(awayUntil) > new Date())
 
 export const ago = (value: string | Date) => {
   const seconds = (new Date(value).getTime() - Date.now()) / 1000

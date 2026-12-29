@@ -14,6 +14,7 @@ const body = z.object({
   description: z.string().trim().max(300).nullish(),
   icon: z.string().trim().max(40).nullish(),
   color: z.string().regex(/^#[0-9a-f]{6}$/i, "Use a color like #1D5FD6").nullish(),
+  teamId: z.uuid().nullish(),
 })
 
 const log = (req, category, what) =>

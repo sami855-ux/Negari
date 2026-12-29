@@ -23,6 +23,7 @@ type Overview = {
   categories: { id: string | null; name: string; count: number; resolved: number }[]
   daily: Day[]
   overdue: number
+  held: number
   waitingForWorker: number
   received: number
   receivedBefore: number
@@ -47,18 +48,21 @@ const Queue = ({ data }: { data?: Overview }) => {
   const items = [
     { label: "To review", value: data?.statuses.PENDING, href: "/reports?status=PENDING", look: "bg-role text-white hover:bg-role-deep" },
     { label: "Without a worker", value: data?.waitingForWorker, href: "/reports?status=VERIFIED&unassigned=true", look: "bg-role-soft text-role-deep hover:bg-press" },
-    { label: "In progress", value: data?.statuses.IN_PROGRESS, href: "/reports?status=IN_PROGRESS", look: "bg-fill hover:bg-press" },
+    { label: "In progress", value: data?.statuses.IN_PROGRESS, note: data?.held ? `${data.held} on hold` : undefined, href: "/reports?status=IN_PROGRESS", look: "bg-fill hover:bg-press" },
     { label: "Late", value: data?.overdue, href: "/reports?overdue=true&sort=due", look: data?.overdue ? "bg-danger-soft text-danger hover:bg-[#fbdfe0]" : "bg-fill hover:bg-press" },
   ]
   return (
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Waiting now">
-      {items.map(({ label, value, href, look }) => (
+      {items.map(({ label, value, note, href, look }) => (
         <Link key={label} href={href} className={clsx("group flex min-h-36 flex-col justify-between rounded-[1.75rem] p-5 transition-colors duration-200 sm:min-h-40 sm:p-6", look)}>
           <span className="flex items-start justify-between gap-3 font-medium">
             {label}
             <ArrowUpRight className="size-5 shrink-0 opacity-60 transition-[translate,opacity] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
           </span>
-          <span className="display text-[clamp(2.75rem,5vw,3.75rem)]">{data ? <Figure value={value ?? 0} /> : <Skeleton className="h-13 w-16 !bg-current opacity-15" />}</span>
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="display text-[clamp(2.75rem,5vw,3.75rem)]">{data ? <Figure value={value ?? 0} /> : <Skeleton className="h-13 w-16 !bg-current opacity-15" />}</span>
+            {note && <span className="text-[15px] text-muted">{note}</span>}
+          </span>
         </Link>
       ))}
     </section>

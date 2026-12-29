@@ -3,23 +3,30 @@
 import clsx from "clsx"
 import { Star } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
-import { Done } from "@/components/done"
-import { Avatar, Chips } from "@/components/ui/bits"
+import { useCallback, useState } from "react"
+import { toast } from "sonner"
+import { PlacePicker } from "@/components/map"
+import type { Spot } from "@/components/map/base"
+import { Chips } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
 import { Confirm, Dialog, DialogActions } from "@/components/ui/dialog"
 import { Input, Select, Switch, Textarea } from "@/components/ui/field"
 import { toForm } from "@/lib/api"
-import { SEVERITIES, count } from "@/lib/format"
-import { useGet, useSend } from "@/lib/hooks"
-import type { Action, Category, Person, Report, Severity } from "@/lib/types"
+import { fromField, toDay } from "@/lib/clock"
+import { HOLD_REASONS, SEVERITIES, count } from "@/lib/format"
+import { type Position, useGet, useSend } from "@/lib/hooks"
+import type { Action, Category, HoldReason, Report, Severity } from "@/lib/types"
+import { GiveDialog } from "./give"
 import { PhotoPicker } from "./photos"
+import { Here } from "./proof"
 
 type Copy = { button: string; title: string; hint?: string; done: string; look?: "primary" | "plain" | "danger"; note?: string }
 
 export const ACTIONS: Partial<Record<Action, Copy>> = {
   verify: { button: "Verify", title: "Verify this report", hint: "The resident hears that it is confirmed.", done: "Report verified" },
-  assign: { button: "Give to a worker", title: "Give this to a worker", done: "Worker chosen" },
+  "answer-alert": { button: "I'm on it", title: "", done: "" },
+  resume: { button: "Go on with the work", title: "", done: "" },
+  assign: { button: "Give to a worker", title: "", done: "" },
   start: { button: "Start work", title: "Start work", done: "Work started" },
   resolve: { button: "Mark as fixed", title: "Show the finished work", hint: "The resident sees this and confirms it.", done: "Marked as fixed", note: "What was done?" },
   progress: { button: "Post an update", title: "Post an update", hint: "The resident and the officer see it.", done: "Update posted", look: "plain", note: "What is happening?" },
@@ -28,50 +35,44 @@ export const ACTIONS: Partial<Record<Action, Copy>> = {
   "request-info": { button: "Ask for details", title: "Ask the resident for details", done: "Question sent", look: "plain", note: "What do you need to know?" },
   reopen: { button: "It's not fixed", title: "Reopen this report", hint: "It goes back to the officer and worker.", done: "Report reopened", look: "plain", note: "What is still wrong?" },
   reject: { button: "Decline", title: "Decline this report", hint: "The resident sees your reason.", done: "Report declined", look: "plain", note: "Reason" },
+  hold: { button: "Put on hold", title: "Put this on hold", hint: "The clock stops, and the resident sees why.", done: "On hold" },
+  "hand-back": { button: "I can't do this", title: "Hand this back", hint: "The officer reads your reason and finds someone else.", done: "Handed back", note: "What stops you?" },
 }
 
-const ORDER: Action[] = ["verify", "assign", "start", "resolve", "confirm", "provide-info", "progress", "request-info", "reopen", "reject"]
+const DIRECT: Partial<Record<Action, string>> = { start: "Work started", resume: "The work goes on", "answer-alert": "You are on it" }
 
-type WorkerOption = Person & { region: string | null; isNearby: boolean; isOnline: boolean; openTasks: number }
-
-const Choice = ({ person, note, checked, onChange, name }: { person: Person; note: string; checked: boolean; onChange: () => void; name: string }) => (
-  <label className="flex cursor-pointer items-center gap-3.5 rounded-3xl p-3 transition-colors hover:bg-fill has-checked:bg-role-soft has-focus-visible:outline-2 has-focus-visible:outline-role">
-    <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
-    <Avatar person={person} />
-    <span className="min-w-0 grow">
-      <span className="block truncate font-semibold leading-tight">{person.username}</span>
-      <span className="block text-[15px] text-muted">{note}</span>
-    </span>
-    {checked && <Done className="size-7 text-role" />}
-  </label>
-)
+const ORDER: Action[] = ["answer-alert", "resume", "verify", "assign", "start", "resolve", "confirm", "provide-info", "progress", "request-info", "reopen", "reject", "hold", "hand-back"]
 
 const ActionForm = ({ action, report, onClose }: { action: Action; report: Report; onClose: () => void }) => {
   const copy = ACTIONS[action]!
   const { send, isPending, fields } = useSend({ done: copy.done, onDone: onClose, refresh: ["/reports", "/stats", "/feedback"] })
   const [note, setNote] = useState("")
   const [files, setFiles] = useState<File[]>([])
-  const [workerId, setWorkerId] = useState("")
+  const [reason, setReason] = useState<HoldReason>("PARTS")
+  const [until, setUntil] = useState("")
+  const [tomorrow] = useState(() => toDay(new Date(Date.now() + 86_400_000)))
+  const [position, setPosition] = useState<Position | null>(null)
+  const found = useCallback((next: Position) => setPosition(next), [])
   const [rating, setRating] = useState(0)
   const [severity, setSeverity] = useState(report.severity)
   const [categoryId, setCategoryId] = useState(report.category?.id ?? "")
-  const workers = useGet<WorkerOption[]>(action === "assign" ? "/users/workers" : null)
   const categories = useGet<Category[]>(action === "verify" ? "/categories" : null)
 
   const hasPhotos = ["resolve", "progress", "provide-info"].includes(action)
   const body = {
     verify: { severity, categoryId: categoryId || undefined },
-    assign: { workerId, note: note || undefined },
+    hold: { reason, note: note || undefined, until: until ? fromField(`${until}T18:00`) : undefined },
     confirm: { rating, comment: note || undefined },
-  }[action as "verify" | "assign" | "confirm"]
-  const isReady = action === "assign" ? workerId : action === "confirm" ? rating : true
+  }[action as "verify" | "hold" | "confirm"]
+  const isReady = action === "confirm" ? rating : true
+  const hasPlace = action === "resolve" && report.worker && report.actions?.includes("progress")
 
   return (
     <form
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
-        send({ path: `/reports/${report.id}/${action}`, body: hasPhotos ? toForm({ note }, { images: files }) : (body ?? { note }) })
+        send({ path: `/reports/${report.id}/${action}`, body: hasPhotos ? toForm({ note, ...(action === "resolve" && position) }, { images: files }) : (body ?? { note }) })
       }}
     >
       {action === "verify" && (
@@ -97,21 +98,25 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
           </div>
         </>
       )}
-      {action === "assign" && (
-        <fieldset className="-mx-3 max-h-80 space-y-1 overflow-y-auto p-0.5">
-          <legend className="sr-only">Worker</legend>
-          {workers.data?.map((worker) => (
-            <Choice
-              key={worker.id}
-              name="worker"
-              person={worker}
-              note={[worker.region, worker.openTasks ? count(worker.openTasks, "open task") : "Free now"].filter(Boolean).join(", ")}
-              checked={workerId === worker.id}
-              onChange={() => setWorkerId(worker.id)}
-            />
-          ))}
-          {workers.data?.length === 0 && <p className="px-3 text-muted">There are no workers yet. An administrator can invite them under People.</p>}
-        </fieldset>
+      {action === "hold" && (
+        <>
+          <Select label="Reason" value={reason} onChange={(event) => setReason(event.target.value as HoldReason)}>
+            {Object.entries(HOLD_REASONS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Input
+            label="Likely until (optional)"
+            type="date"
+            min={tomorrow}
+            value={until}
+            onChange={(event) => setUntil(event.target.value)}
+            hint="You get a reminder on that day."
+            error={fields.until}
+          />
+        </>
       )}
       {action === "confirm" && (
         <fieldset>
@@ -128,10 +133,10 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
       )}
       {action !== "verify" && (
         <Textarea
-          label={copy.note ?? (action === "confirm" ? "Anything to add? (optional)" : "Note for the worker (optional)")}
+          label={copy.note ?? (action === "hold" && reason === "OTHER" ? "Why?" : "Anything to add? (optional)")}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          required={Boolean(copy.note)}
+          required={Boolean(copy.note) || (action === "hold" && reason === "OTHER")}
           minLength={copy.note ? 3 : undefined}
           rows={3}
           error={fields.note}
@@ -142,9 +147,11 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
           label={action === "resolve" ? "Photos of the result" : "Photos (optional)"}
           files={files}
           onChange={setFiles}
-          hint={action === "resolve" ? "Workers add at least one." : undefined}
+          hint={hasPlace ? "At least one, taken now." : undefined}
+          isExact={action === "resolve"}
         />
       )}
+      {hasPlace && <Here report={report} onFound={found} />}
       <DialogActions onClose={onClose}>
         <Button type="submit" busy={isPending} disabled={!isReady} look={action === "reject" ? "danger" : "primary"}>
           {copy.button}
@@ -156,15 +163,20 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
 
 export const ActionButtons = ({ report }: { report: Report }) => {
   const [open, setOpen] = useState<Action | null>(null)
-  const start = useSend({ done: "Work started", refresh: ["/reports"] })
+  const direct = useSend({ refresh: ["/reports", "/stats"] })
   const actions = ORDER.filter((action) => report.actions?.includes(action))
   if (!actions.length) return null
   const copy = open && ACTIONS[open]
-  const main = actions[0] === "reopen" || (actions[0] === "assign" && report.worker) ? -1 : 0
+  const isGiven = Boolean(report.worker || report.partner)
+  const main = actions[0] === "reopen" || actions[0] === "hand-back" || (actions[0] === "assign" && isGiven) ? -1 : 0
   const label = (action: Action) => {
-    if (action === "assign" && report.worker) return "Change the worker"
+    if (action === "assign" && isGiven) return report.partner ? "Give to someone else" : "Change the worker"
     if (action === "reopen" && !report.isMine) return "Reopen"
     return ACTIONS[action]!.button
+  }
+  const press = (action: Action) => {
+    if (!DIRECT[action]) return setOpen(action)
+    direct.send({ path: `/reports/${report.id}/${action}` }, { onSuccess: () => toast.success(DIRECT[action]) })
   }
   return (
     <>
@@ -173,17 +185,18 @@ export const ActionButtons = ({ report }: { report: Report }) => {
           <Button
             key={action}
             size={index === main ? "lg" : "md"}
-            look={index === main ? "primary" : "white"}
+            look={index === main ? (action === "answer-alert" ? "danger" : "primary") : "white"}
             className={index === main ? "w-full" : "grow"}
-            busy={action === "start" && start.isPending}
-            onClick={() => (action === "start" ? start.send({ path: `/reports/${report.id}/start` }) : setOpen(action))}
+            busy={direct.isPending && direct.variables?.path.endsWith(action)}
+            onClick={() => press(action)}
           >
             {label(action)}
           </Button>
         ))}
       </div>
-      <Dialog open={Boolean(open)} onClose={() => setOpen(null)} title={copy?.title ?? ""} description={copy?.hint}>
-        {open && <ActionForm key={open} action={open} report={report} onClose={() => setOpen(null)} />}
+      <GiveDialog report={report} open={open === "assign"} onClose={() => setOpen(null)} />
+      <Dialog open={Boolean(open) && open !== "assign"} onClose={() => setOpen(null)} title={copy?.title ?? ""} description={copy?.hint}>
+        {open && open !== "assign" && <ActionForm key={open} action={open} report={report} onClose={() => setOpen(null)} />}
       </Dialog>
     </>
   )
@@ -233,37 +246,27 @@ export const EditDialog = ({ report, open, onClose }: { report: Report; open: bo
   )
 }
 
-export const ReassignDialog = ({ report, open, onClose }: { report: Report; open: boolean; onClose: () => void }) => {
-  const { send, isPending } = useSend({ done: "Officer changed", onDone: onClose, refresh: ["/reports"] })
-  const officers = useGet<(Person & { region: { name: string } | null; isActive: boolean; open: number })[]>(open ? "/stats/officers" : null)
-  const [officerId, setOfficerId] = useState(report.officer?.id ?? "")
+/** For reports by SMS that only name an area, and for pins in the wrong spot. */
+export const PlaceDialog = ({ report, open, onClose }: { report: Report; open: boolean; onClose: () => void }) => {
+  const [spot, setSpot] = useState<Spot>(report.location)
+  const [address, setAddress] = useState(report.location.address ?? "")
+  const { send, isPending, fields } = useSend({ done: "Place saved", onDone: onClose, refresh: ["/reports", "/stats"] })
   return (
-    <Dialog open={open} onClose={onClose} title="Change the officer">
+    <Dialog open={open} onClose={onClose} title="Where exactly is it?" wide>
       <form
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
-          send({ path: `/reports/${report.id}/reassign`, body: { officerId } })
+          send({ path: `/reports/${report.id}`, method: "PATCH", body: { latitude: spot.latitude, longitude: spot.longitude, address: address || null } })
         }}
       >
-        <fieldset className="-mx-3 max-h-80 space-y-1 overflow-y-auto p-0.5">
-          <legend className="sr-only">Officer</legend>
-          {officers.data
-            ?.filter(({ isActive }) => isActive)
-            .map((officer) => (
-              <Choice
-                key={officer.id}
-                name="officer"
-                person={officer}
-                note={[officer.region?.name, count(officer.open, "open report")].filter(Boolean).join(", ")}
-                checked={officerId === officer.id}
-                onChange={() => setOfficerId(officer.id)}
-              />
-            ))}
-        </fieldset>
+        <div className="h-88">
+          <PlacePicker value={spot} onChange={setSpot} />
+        </div>
+        <Input label="Street or landmark" value={address} onChange={(event) => setAddress(event.target.value)} maxLength={200} error={fields.address} />
         <DialogActions onClose={onClose}>
-          <Button type="submit" busy={isPending} disabled={!officerId || officerId === report.officer?.id}>
-            Save
+          <Button type="submit" busy={isPending}>
+            Save the place
           </Button>
         </DialogActions>
       </form>

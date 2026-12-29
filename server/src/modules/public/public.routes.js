@@ -21,11 +21,12 @@ router.use((_req, res, next) => {
 
 /** What the apps offer depends on how this server is set up. */
 router.get("/config", async (_req, res) => {
-  const { allowAnonymous, reopenDays, emergencyNumbers } = await getSettings()
+  const { allowAnonymous, reopenDays, emergencyNumbers, proofRadius } = await getSettings()
   send(res, {
     allowAnonymous,
     reopenDays,
     emergencyNumbers,
+    proofRadius,
     voiceNotes: env.has.voice,
     phoneNumbers: env.has.sms,
     smsNumber: env.has.sms && env.SMS_WEBHOOK_SECRET ? (env.SMS_NUMBER ?? null) : null,

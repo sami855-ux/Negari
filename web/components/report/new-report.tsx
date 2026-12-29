@@ -7,14 +7,16 @@ import { toast } from "sonner"
 import { PlacePicker } from "@/components/map"
 import type { Spot } from "@/components/map/base"
 import { Ring } from "@/components/ring"
+import { PlanCard } from "@/components/plans/plan-card"
 import { PageHeader } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
 import { Input, Switch, Textarea } from "@/components/ui/field"
 import { query, toForm } from "@/lib/api"
 import { distance, titleOf } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
-import type { Category, Report } from "@/lib/types"
+import type { Category, Plan, Report } from "@/lib/types"
 import { CategoryMark } from "./category-mark"
+import { Emergency, type EmergencyNumber } from "./emergency"
 import { PhotoPicker } from "./photos"
 import { Sent } from "./sent"
 
@@ -39,7 +41,7 @@ export const NewReport = () => {
   const words = useRef<HTMLTextAreaElement>(null)
   const map = useRef<HTMLDivElement>(null)
   const categories = useGet<Category[]>("/categories")
-  const config = useGet<{ allowAnonymous: boolean }>("/public/config")
+  const config = useGet<{ allowAnonymous: boolean; emergencyNumbers: EmergencyNumber[] }>("/public/config")
   const [spot, setSpot] = useState<Spot | null>(null)
   const [categoryId, setCategoryId] = useState("")
   const [photos, setPhotos] = useState<File[]>([])
@@ -51,6 +53,7 @@ export const NewReport = () => {
 
   const place = spot && { latitude: spot.latitude.toFixed(6), longitude: spot.longitude.toFixed(6) }
   const nearby = useGet<Report[]>(place ? `/reports/nearby${query({ ...place, categoryId })}` : null, { keep: true })
+  const plans = useGet<Plan[]>(place ? `/public/plans${query(place)}` : null, { keep: true })
   const { send, isPending, fields, data: sent } = useSend<Report>({ refresh: ["/reports?"] })
 
   const mark = (next: Spot) => {
@@ -124,7 +127,8 @@ export const NewReport = () => {
           </div>
         </fieldset>
         <div className="space-y-5">
-          <Switch label="Someone could get hurt" hint="This moves the report up the list" checked={isUrgent} onChange={setIsUrgent} />
+          <Switch label="Someone could get hurt" hint="Whoever is on call hears about it at once" checked={isUrgent} onChange={setIsUrgent} />
+          {isUrgent && <Emergency numbers={config.data?.emergencyNumbers} />}
           {config.data?.allowAnonymous && (
             <Switch label="Hide my name" hint="Nobody else sees who sent this, not even the officer" checked={isAnonymous} onChange={setIsAnonymous} />
           )}
@@ -146,6 +150,19 @@ export const NewReport = () => {
           </p>
         </section>
         <Input label="Street or landmark (optional)" name="address" placeholder="Next to Edna Mall" maxLength={200} />
+        {place && Boolean(plans.data?.length) && (
+          <section className="animate-rise rounded-[1.75rem] bg-warn-soft p-5 sm:p-6">
+            <h2 className="mb-5 text-lg font-semibold">Work is planned here</h2>
+            <ul className="space-y-5">
+              {plans.data!.map((plan) => (
+                <li key={plan.id}>
+                  <PlanCard plan={plan} />
+                  {plan.description && <p className="mt-2 pl-20 text-[15px] leading-relaxed">{plan.description}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {Boolean(nearby.data?.length) && (
           <section className="animate-rise rounded-[1.75rem] bg-role-soft p-5 sm:p-6">
             <h2 className="text-lg font-semibold">Is it one of these?</h2>

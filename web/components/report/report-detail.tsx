@@ -1,7 +1,8 @@
 "use client"
 
 import clsx from "clsx"
-import { Copy, EllipsisVertical, Eye, MessageSquare, Navigation, Pencil, Sparkles, ThumbsUp, Trash2, UserCog } from "lucide-react"
+import { Building2, Combine, Copy, EllipsisVertical, Eye, MapPin, MessageSquare, Navigation, Pencil, Sparkles, Split, ThumbsUp, Trash2, UserCog } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
 import { ReportMap } from "@/components/map"
@@ -14,11 +15,15 @@ import { ApiError } from "@/lib/api"
 import { REPORTS_TITLE, ROLES, SEVERITIES, beyondTitle, count, place, trailSteps } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
 import type { Me, Person, Report } from "@/lib/types"
-import { ActionButtons, EditDialog, ReassignDialog, RemoveDialog } from "./actions"
+import { ActionButtons, EditDialog, PlaceDialog, RemoveDialog } from "./actions"
 import { Comments } from "./comments"
 import { Compare } from "./compare"
+import { Costs } from "./costs"
+import { GiveDialog } from "./give"
 import { Now } from "./now"
 import { Gallery, PhotoViewer, type Viewing } from "./photos"
+import { ProofTag } from "./proof"
+import { Similar } from "./similar"
 
 const PersonLine = ({ label, person, me }: { label: string; person: Person | null | undefined; me: Me }) => (
   <li className="flex items-center gap-3.5">
@@ -34,6 +39,8 @@ const PersonLine = ({ label, person, me }: { label: string; person: Person | nul
     )}
   </li>
 )
+
+const CHANNELS = { APP: "", SMS: ", by SMS", TELEGRAM: ", on Telegram" }
 
 const Support = ({ report }: { report: Report }) => {
   const { send, isPending } = useSend({ refresh: ["/reports"] })
@@ -53,7 +60,8 @@ const Support = ({ report }: { report: Report }) => {
 }
 
 const Tools = ({ report, onGone }: { report: Report; onGone?: () => void }) => {
-  const [dialog, setDialog] = useState<"edit" | "reassign" | "remove" | null>(null)
+  const [dialog, setDialog] = useState<"edit" | "give" | "place" | "remove" | null>(null)
+  const separate = useSend({ done: "It is a report of its own again", refresh: ["/reports", "/stats"] })
   const { actions = [] } = report
   const close = () => setDialog(null)
   const copyLink = () =>
@@ -80,10 +88,22 @@ const Tools = ({ report, onGone }: { report: Report; onGone?: () => void }) => {
             Edit
           </MenuItem>
         )}
+        {actions.includes("edit") && (
+          <MenuItem onSelect={() => setDialog("place")}>
+            <MapPin />
+            Correct the place
+          </MenuItem>
+        )}
         {actions.includes("reassign") && (
-          <MenuItem onSelect={() => setDialog("reassign")}>
+          <MenuItem onSelect={() => setDialog("give")}>
             <UserCog />
-            Change the officer
+            Give to someone else
+          </MenuItem>
+        )}
+        {actions.includes("separate") && (
+          <MenuItem onSelect={() => separate.send({ path: `/reports/${report.id}/separate` })}>
+            <Split />
+            Take it out again
           </MenuItem>
         )}
         {(actions.includes("delete") || actions.includes("withdraw")) && (
@@ -94,7 +114,8 @@ const Tools = ({ report, onGone }: { report: Report; onGone?: () => void }) => {
         )}
       </Menu>
       {dialog === "edit" && <EditDialog report={report} open onClose={close} />}
-      {dialog === "reassign" && <ReassignDialog report={report} open onClose={close} />}
+      {dialog === "place" && <PlaceDialog report={report} open onClose={close} />}
+      <GiveDialog report={report} first="officer" open={dialog === "give"} onClose={close} />
       <RemoveDialog report={report} open={dialog === "remove"} onClose={close} onGone={onGone} />
     </>
   )
@@ -107,10 +128,12 @@ const Block = ({ title, children }: { title: string; children: ReactNode }) => (
   </section>
 )
 
-type Props = { id: string; isBeside?: boolean; onGone?: () => void }
+type Props = { id: string; isBeside?: boolean; onGone?: () => void; onMoved?: (id: string) => void }
 
-export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
+export const ReportDetail = ({ id, isBeside, onGone, onMoved }: Props) => {
   const me = useMe()
+  const router = useRouter()
+  const [isPlacing, setIsPlacing] = useState(false)
   const { data: report, error, refetch } = useGet<Report>(`/reports/${id}`)
   const [viewing, setViewing] = useState<Viewing>(null)
   const columns = isBeside ? "space-y-9" : "grid grid-cols-1 items-start gap-x-14 gap-y-9 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]"
@@ -161,6 +184,12 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
             {count(report.supportCount, "neighbor")} too
           </span>
         )}
+        {report.joinedCount > 0 && (
+          <span className="flex items-center gap-1.5">
+            <Combine className="size-4" aria-hidden />
+            {report.joinedCount + 1} reports in one
+          </span>
+        )}
       </div>
     </header>
   )
@@ -183,6 +212,11 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
   const result = report.resolutionNote && (
     <Block title="The result">
       <p className="mb-4 max-w-[65ch] text-lg leading-relaxed">{report.resolutionNote}</p>
+      {report.proof && (
+        <div className="mb-4">
+          <ProofTag proof={report.proof} />
+        </div>
+      )}
       {canCompare && <Compare before={images[0]} after={resolutionImages[0]} />}
       {results.length > 0 && (
         <Gallery
@@ -211,7 +245,10 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
         <ReportMap scroll={false} points={[{ key: report.id, title: report.title, status: report.status, ...location }]} />
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p>{place(report)}</p>
+        <div>
+          <p>{place(report)}</p>
+          {report.isApproximate && <p className="mt-0.5 text-[15px] text-warn">The resident only named the area.</p>}
+        </div>
         <a
           href={`https://www.google.com/maps/dir/?api=1&destination=${location.latitude},${location.longitude}`}
           target="_blank"
@@ -222,6 +259,13 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
           Directions
         </a>
       </div>
+      {report.isApproximate && actions.includes("edit") && (
+        <Button className="mt-3 w-full !bg-warn-soft !text-warn hover:!bg-[#f9e7bf]" onClick={() => setIsPlacing(true)}>
+          <MapPin className="size-4.5" />
+          Set the exact place
+        </Button>
+      )}
+      {isPlacing && <PlaceDialog report={report} open onClose={() => setIsPlacing(false)} />}
     </Block>
   )
   const hint = isDiverging && actions.includes("verify") && (
@@ -238,9 +282,20 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
   const people = isInvolved && (
     <Block title="People">
       <ul className="space-y-4">
-        <PersonLine label={report.isAnonymous && report.isMine ? "Reporter, hidden from others" : ROLES.CITIZEN.name} person={report.reporter} me={me} />
+        <PersonLine label={report.isAnonymous && report.isMine ? "Reporter, hidden from others" : `${ROLES.CITIZEN.name}${CHANNELS[report.channel ?? "APP"]}`} person={report.reporter} me={me} />
         {report.officer && <PersonLine label={ROLES.OFFICER.name} person={report.officer} me={me} />}
         {report.worker && <PersonLine label={ROLES.WORKER.name} person={report.worker} me={me} />}
+        {report.partner && (
+          <li className="flex items-center gap-3.5">
+            <span data-role="WORKER" className="grid size-11 shrink-0 place-items-center rounded-full bg-role-soft text-role-deep">
+              <Building2 className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-semibold leading-tight">{report.partner.name}</p>
+              <p className="text-[15px] text-muted">{["Partner", report.partner.reference].filter(Boolean).join(", ")}</p>
+            </div>
+          </li>
+        )}
       </ul>
     </Block>
   )
@@ -253,6 +308,12 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
       />
     </Block>
   )
+  const similar = <Similar report={report} onMoved={onMoved ?? ((next) => router.replace(`/reports/${next}`))} />
+  const costs = report.costs && (actions.includes("cost") || report.costs.length > 0) && (
+    <Block title="Costs">
+      <Costs report={report} />
+    </Block>
+  )
   const comments = isInvolved && <Comments reportId={report.id} />
 
   return (
@@ -262,10 +323,12 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
           {hero}
           {head}
           {now}
+          {similar}
           {hint}
           {story}
           {result}
           {where}
+          {costs}
           {people}
           {journey}
           {comments}
@@ -287,7 +350,9 @@ export const ReportDetail = ({ id, isBeside, onGone }: Props) => {
             <aside className="contents lg:sticky lg:top-24 lg:block lg:space-y-9">
               <div className="max-lg:order-2">{now}</div>
               <div className="space-y-9 max-lg:order-4">
+                {similar}
                 {hint}
+                {costs}
                 {people}
                 {journey}
               </div>

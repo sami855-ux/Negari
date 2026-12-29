@@ -1,6 +1,6 @@
 import clsx from "clsx"
-import { Check, TriangleAlert } from "lucide-react"
-import { EVENTS, ROLES, type StepState, dateTime } from "@/lib/format"
+import { Check, Pause, TriangleAlert } from "lucide-react"
+import { ROLES, type StepState, dateTime, eventTitle } from "@/lib/format"
 import type { TrailEvent } from "@/lib/types"
 
 export const TrailSteps = ({ steps, rest = "#fff", labels }: { steps: StepState[]; rest?: string; labels?: boolean }) => (
@@ -14,7 +14,14 @@ export const TrailSteps = ({ steps, rest = "#fff", labels }: { steps: StepState[
   </ol>
 )
 
-const roleOf = ({ role, type }: TrailEvent) => (type === "ESCALATED" || !role ? null : ROLES[role])
+const BAD = ["ALERTED", "ESCALATED", "PARTNER_DECLINED"]
+const looksOf = ({ role, type, label }: TrailEvent) => {
+  if (BAD.includes(type) || (!role && !label)) return { color: "var(--color-danger)", Icon: TriangleAlert, who: null }
+  if (type === "HELD") return { color: "var(--color-warn)", Icon: Pause, who: role && ROLES[role].name }
+  // Partners have no account and no role, so their steps carry their name.
+  if (!role) return { color: ROLES[type === "MOVED" ? "OFFICER" : "WORKER"].color, Icon: Check, who: type === "MOVED" ? null : label }
+  return { color: ROLES[role].color, Icon: Check, who: ROLES[role].name }
+}
 
 type Props = { events: TrailEvent[]; next?: StepState[]; onPhoto?: (images: string[], index: number) => void }
 
@@ -22,10 +29,8 @@ type Props = { events: TrailEvent[]; next?: StepState[]; onPhoto?: (images: stri
 export const Trail = ({ events, next = [], onPhoto }: Props) => (
   <ol>
     {events.map((event, index) => {
-      const role = roleOf(event)
-      const color = role?.color ?? "var(--color-danger)"
+      const { color, Icon, who } = looksOf(event)
       const hasLine = index < events.length - 1 || next.length > 0
-      const Icon = role ? Check : TriangleAlert
       return (
         <li key={event.id} className="relative flex gap-4 pb-6 last:pb-0">
           {hasLine && (
@@ -40,12 +45,12 @@ export const Trail = ({ events, next = [], onPhoto }: Props) => (
           </span>
           <div className="min-w-0 grow pt-0.5">
             <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="font-semibold">{EVENTS[event.type]}</span>
+              <span className="font-semibold">{eventTitle(event)}</span>
               <time dateTime={event.createdAt} className="text-sm text-muted">
                 {dateTime(event.createdAt)}
               </time>
             </p>
-            <p className="text-sm text-muted">{[event.actor?.username, role?.name].filter(Boolean).join(", ")}</p>
+            <p className="text-sm text-muted">{[event.actor?.username, who].filter(Boolean).join(", ")}</p>
             {event.note && <p className="mt-1.5 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{event.note}</p>}
             {Boolean(event.images?.length) && (
               <div className="mt-2.5 flex flex-wrap gap-2">

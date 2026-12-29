@@ -2,6 +2,7 @@
 
 import { ArrowRight, Camera, Inbox, MapPinned } from "lucide-react"
 import Link from "next/link"
+import { ComingUp } from "@/components/plans/coming-up"
 import { Preview, usePreview } from "@/components/report/preview"
 import { ReportRow, Voices, besides } from "@/components/report/report-row"
 import { Cover, Ring } from "@/components/ring"
@@ -85,15 +86,16 @@ export const CitizenDashboard = () => {
             </Empty>
           )}
         </Section>
+        <ComingUp />
         <Section title="From your neighbors" more={<TextLink href="/map">Open the map</TextLink>}>
           {feed.isPending ? (
-            <div className="grid gap-6 pt-1 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading">
+            <div className="grid grid-cols-1 gap-6 pt-1 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading">
               {[0, 1, 2].map((key) => (
                 <Skeleton key={key} className="aspect-[4/3]" />
               ))}
             </div>
           ) : others.length ? (
-            <div className="grid gap-x-6 gap-y-9 pt-1 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-9 pt-1 sm:grid-cols-2 xl:grid-cols-3">
               {others.slice(0, others.length < 6 ? 3 : 6).map((report) => (
                 <Neighbor key={report.id} report={report} onOpen={open} />
               ))}

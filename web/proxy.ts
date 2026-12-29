@@ -13,6 +13,6 @@ export default proxy
 
 export const config = {
   matcher: [
-    "/(dashboard|reports|map|messages|notifications|feedback|people|performance|categories|regions|permissions|activity|settings|profile|help)/:path*",
+    "/(dashboard|reports|map|messages|notifications|feedback|people|performance|categories|regions|permissions|activity|settings|profile|help|teams|on-call|planned|trouble-spots|costs)/:path*",
   ],
 }

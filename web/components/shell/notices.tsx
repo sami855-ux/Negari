@@ -1,7 +1,7 @@
 "use client"
 
 import clsx from "clsx"
-import { Bell, CircleCheck, ClipboardList, type LucideIcon, Megaphone, MessageCircle, MessagesSquare, RotateCcw, Star, TriangleAlert, UserRoundCheck } from "lucide-react"
+import { Bell, CircleCheck, CalendarClock, ClipboardList, type LucideIcon, Megaphone, MessageCircle, MessagesSquare, RotateCcw, Siren, Star, TriangleAlert, UserRoundCheck } from "lucide-react"
 import Link from "next/link"
 import { type ReactNode, useState } from "react"
 import { Failed, Rows, TextLink } from "@/components/ui/bits"
@@ -23,6 +23,8 @@ const ICONS: Record<string, LucideIcon> = {
   COMMENT: MessagesSquare,
   OVERDUE: TriangleAlert,
   SYSTEM_ALERT: Megaphone,
+  DANGER: Siren,
+  PLANNED_WORK: CalendarClock,
 }
 
 export const NoticeRow = ({ notice, onOpen, children }: { notice: Notice; onOpen?: () => void; children?: ReactNode }) => {

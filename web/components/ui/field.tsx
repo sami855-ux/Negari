@@ -100,6 +100,47 @@ export const Filter = ({ label, value, className, children, ...props }: Componen
   </select>
 )
 
+/** Pills to tick, for picking several people or things. */
+export const Picks = <T extends { id: string }>({
+  label,
+  hint,
+  options,
+  value,
+  onChange,
+  children,
+  empty,
+}: {
+  label: string
+  hint?: string
+  options?: T[]
+  value: string[]
+  onChange: (value: string[]) => void
+  children: (option: T) => ReactNode
+  empty?: string
+}) => (
+  <fieldset>
+    <legend className="mb-2 text-[15px] font-medium">{label}</legend>
+    <div className="flex flex-wrap gap-2">
+      {options?.map((option) => (
+        <label
+          key={option.id}
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full bg-field py-1.5 pl-1.5 pr-5 font-medium transition-colors hover:bg-press has-checked:bg-role has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-role"
+        >
+          <input
+            type="checkbox"
+            className="sr-only"
+            checked={value.includes(option.id)}
+            onChange={() => onChange(value.includes(option.id) ? value.filter((id) => id !== option.id) : [...value, option.id])}
+          />
+          {children(option)}
+        </label>
+      ))}
+      {options?.length === 0 && <p className="text-[15px] text-muted">{empty}</p>}
+    </div>
+    {hint && <p className="mt-2 text-sm text-muted">{hint}</p>}
+  </fieldset>
+)
+
 export const Switch = ({
   label,
   hint,

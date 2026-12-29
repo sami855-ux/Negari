@@ -56,11 +56,13 @@ export const WorkerDashboard = () => {
   const tasks = data?.data ?? []
   const active = tasks.filter(({ status }) => status !== "RESOLVED")
   const late = active.filter(({ isOverdue }) => isOverdue)
-  const working = active.filter(({ status }) => status === "IN_PROGRESS")
-  const next = working[0] ?? active[0]
+  const ready = active.filter(({ hold }) => !hold)
+  const working = ready.filter(({ status }) => status === "IN_PROGRESS")
+  const next = working[0] ?? ready[0]
   const groups = [
     { title: "Working on", reports: working.filter((report) => report !== next) },
-    { title: "To start", reports: active.filter((report) => report.status === "VERIFIED" && report !== next) },
+    { title: "To start", reports: ready.filter((report) => report.status === "VERIFIED" && report !== next) },
+    { title: "On hold", reports: active.filter(({ hold }) => hold) },
     { title: "Waiting for the resident", reports: tasks.filter(({ status, confirmedAt }) => status === "RESOLVED" && !confirmedAt) },
   ].filter(({ reports }) => reports.length)
   return (
@@ -75,7 +77,7 @@ export const WorkerDashboard = () => {
           {next ? (
             <Next report={next} />
           ) : (
-            <Empty icon={groups.length ? CircleCheck : Coffee} title="You are all caught up">
+            <Empty icon={groups.length ? CircleCheck : Coffee} title={active.length ? "Everything open is on hold" : "You are all caught up"}>
               New tasks show up here as soon as an officer gives you one.
             </Empty>
           )}

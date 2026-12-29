@@ -214,7 +214,7 @@ export const Switcher = <T extends string>({ value, onChange, options, label, cl
           type="button"
           aria-pressed={option === value}
           onClick={() => onChange(option)}
-          className="relative flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[15px] font-medium text-muted transition-colors hover:text-ink aria-pressed:text-ink"
+          className="relative flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-[15px] font-medium text-muted transition-colors hover:text-ink aria-pressed:text-ink sm:px-4"
         >
           {Icon && <Icon className="size-4.5" aria-hidden />}
           {text}

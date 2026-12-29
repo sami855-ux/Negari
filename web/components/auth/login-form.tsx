@@ -4,9 +4,10 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { type FormEvent, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Input, PasswordInput } from "@/components/ui/field"
+import { PasswordInput } from "@/components/ui/field"
 import { ApiError, api } from "@/lib/api"
 import { loadPage } from "@/lib/navigate"
+import { ContactInput } from "./contact-input"
 import { OtherWays } from "./other-ways"
 import { Heading, Note } from "./parts"
 
@@ -18,15 +19,15 @@ export const LoginForm = ({ note, goal }: { note: string | null; goal: string })
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const email = String(form.get("email"))
+    const contact = String(form.get("contact"))
     setBusy(true)
     setError("")
     try {
-      await api("/auth/login", { body: { email, password: form.get("password") } })
+      await api("/auth/login", { body: { contact, password: form.get("password") } })
       loadPage(goal)
     } catch (reason) {
-      if (reason instanceof ApiError && reason.code === "EMAIL_NOT_VERIFIED") {
-        return router.push(`/verify?email=${encodeURIComponent(email)}`)
+      if (reason instanceof ApiError && reason.code === "NOT_VERIFIED") {
+        return router.push(`/verify?to=${encodeURIComponent(contact)}`)
       }
       setError((reason as Error).message)
       setBusy(false)
@@ -39,7 +40,7 @@ export const LoginForm = ({ note, goal }: { note: string | null; goal: string })
       {note && !error && <Note>{note}</Note>}
       {error && <Note bad>{error}</Note>}
       <form onSubmit={submit} className="space-y-5">
-        <Input label="Email" name="email" type="email" autoComplete="email" required autoFocus />
+        <ContactInput autoFocus />
         <PasswordInput label="Password" name="password" autoComplete="current-password" required />
         <p className="text-right text-[15px]">
           <Link href="/forgot-password" className="font-semibold text-role hover:underline">

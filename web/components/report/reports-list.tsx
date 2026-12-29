@@ -8,7 +8,7 @@ import { Filter, SearchInput } from "@/components/ui/field"
 import { query } from "@/lib/api"
 import { REPORTS_TITLE, SEVERITIES, count } from "@/lib/format"
 import { useFilters, useGet, useList } from "@/lib/hooks"
-import type { Category, PageMeta, Region, Report, Status } from "@/lib/types"
+import type { Category, PageMeta, Region, Report, Status, Team } from "@/lib/types"
 import { Board } from "./board"
 import { Preview, usePreview } from "./preview"
 import { ReportRow } from "./report-row"
@@ -25,7 +25,10 @@ const VIEWS = [
 const WORKER_VIEWS = VIEWS.filter(({ value }) => ["", "VERIFIED", "IN_PROGRESS", "RESOLVED"].includes(value)).map((view) =>
   view.value === "VERIFIED" ? { ...view, label: "To start" } : view
 )
-const NONE = { status: null, severity: null, categoryId: null, regionId: null, overdue: null, unassigned: null, workerId: null, officerId: null, q: null }
+const NONE = { status: null, severity: null, categoryId: null, regionId: null, overdue: null, unassigned: null, held: null, danger: null, teamId: null, workerId: null, officerId: null, q: null }
+
+const SPECIAL = { overdue: "Late", unassigned: "Without a worker", held: "On hold", danger: "Emergencies" }
+const NO_SPECIAL = { overdue: null, unassigned: null, held: null, danger: null }
 
 export const ReportsList = () => {
   const me = useMe()
@@ -40,6 +43,9 @@ export const ReportsList = () => {
     regionId: get("regionId"),
     overdue: get("overdue"),
     unassigned: get("unassigned"),
+    held: get("held"),
+    danger: get("danger"),
+    teamId: get("teamId"),
     workerId: get("workerId"),
     officerId: get("officerId"),
     q: get("q"),
@@ -56,7 +62,8 @@ export const ReportsList = () => {
     count: statuses && view.statuses.reduce((sum, status) => sum + (statuses[status as Status] ?? 0), 0),
   }))
   const isFiltered = Object.keys(NONE).some((key) => filters[key as keyof typeof NONE])
-  const special = filters.overdue ? "Only late reports" : filters.unassigned ? "Only without a worker" : null
+  const teams = useGet<Team[]>(filters.teamId ? "/teams" : null)
+  const only = Object.keys(SPECIAL).find((key) => filters[key as keyof typeof SPECIAL]) ?? ""
 
   return (
     <>
@@ -111,6 +118,16 @@ export const ReportsList = () => {
                 ))}
               </Filter>
             )}
+            {isStaff && !filters.teamId && (
+              <Filter label="Only" value={only} onChange={(event) => set({ ...NO_SPECIAL, ...(event.target.value && { [event.target.value]: "true" }) })}>
+                <option value="">All of them</option>
+                {Object.entries(SPECIAL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Filter>
+            )}
             {!isBoard && (
               <Filter label="Order" value={get("sort")} onChange={(event) => set({ sort: event.target.value })}>
                 <option value="">{me.role === "WORKER" ? "Due first" : "Newest first"}</option>
@@ -121,9 +138,9 @@ export const ReportsList = () => {
               </Filter>
             )}
           </div>
-          {special && (
-            <Button className="!bg-role-soft !text-role-deep" onClick={() => set({ overdue: null, unassigned: null })}>
-              {special}
+          {filters.teamId && (
+            <Button className="!bg-role-soft !text-role-deep" onClick={() => set({ teamId: null })}>
+              {teams.data?.find(({ id }) => id === filters.teamId)?.name ?? "One team"}
               <X className="size-4" aria-hidden />
               <span className="sr-only">Remove this filter</span>
             </Button>

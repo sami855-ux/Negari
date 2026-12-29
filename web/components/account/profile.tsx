@@ -7,21 +7,31 @@ import { useMe } from "@/components/shell/live"
 import { Avatar, RoleTag, Section } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogActions } from "@/components/ui/dialog"
-import { Input, PasswordInput } from "@/components/ui/field"
+import { Input, PasswordInput, Select } from "@/components/ui/field"
 import { toForm } from "@/lib/api"
 import { date } from "@/lib/format"
-import { useSend } from "@/lib/hooks"
+import { useGet, useSend } from "@/lib/hooks"
 import { loadPage } from "@/lib/navigate"
 import { shrink } from "@/lib/shrink"
+import { Away } from "./away"
+import { Contacts } from "./contacts"
 
 export const Profile = () => {
   const me = useMe()
   const router = useRouter()
+  const isResident = me.role === "CITIZEN"
+  const regions = useGet<{ id: string; name: string }[]>(isResident ? "/public/regions" : null)
   const [isClosing, setIsClosing] = useState(false)
   const passwordForm = useRef<HTMLFormElement>(null)
   const details = useSend({ done: "Saved", onDone: () => router.refresh() })
   const picture = useSend({ done: "New picture saved", onDone: () => router.refresh() })
-  const password = useSend({ done: "Password changed. Your other devices are signed out.", onDone: () => passwordForm.current?.reset() })
+  const password = useSend({
+    done: "Password saved. Your other devices are signed out.",
+    onDone: () => {
+      passwordForm.current?.reset()
+      router.refresh()
+    },
+  })
   const closing = useSend({ onDone: () => loadPage("/") })
   const values = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -55,32 +65,51 @@ export const Profile = () => {
           <p className="display mt-6 text-[2.2rem]">{me.username}</p>
           <p className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[15px] text-muted">
             <RoleTag role={me.role} />
-            {me.region && <span>{me.region.name}</span>}
+            {[me.team?.name, me.region?.name].filter(Boolean).map((name) => (
+              <span key={name}>{name}</span>
+            ))}
             <span>Since {date(me.createdAt)}</span>
           </p>
         </header>
         <div className="space-y-12">
+          {!isResident && (
+            <Section title="Time off">
+              <Away />
+            </Section>
+          )}
           <Section title="Your details">
-            <form className="space-y-5" onSubmit={(event) => details.send({ path: "/me", method: "PATCH", body: values(event) })}>
+            <form
+              className="space-y-5"
+              onSubmit={(event) => {
+                const { username, regionId } = values(event)
+                details.send({ path: "/me", method: "PATCH", body: { username, ...(isResident && { regionId: regionId || null }) } })
+              }}
+            >
               <Input label="Name" name="username" defaultValue={me.username} required error={details.fields.username} />
-              <Input label="Email" value={me.email ?? "You sign in with Telegram"} readOnly disabled className="text-muted" />
+              {Boolean(regions.data?.length) && (
+                <Select label="Your area" name="regionId" defaultValue={me.region?.id ?? ""} hint="You hear about planned work there." error={details.fields.regionId}>
+                  <option value="">Not chosen</option>
+                  {regions.data!.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              )}
               <Button type="submit" busy={details.isPending}>
                 Save
               </Button>
             </form>
           </Section>
-          <Section title="Password">
+          <Section title="How you sign in">
+            <Contacts />
+          </Section>
+          <Section title={me.hasPassword ? "Password" : "Add a password"}>
             <form ref={passwordForm} className="space-y-5" onSubmit={(event) => password.send({ path: "/me/password", method: "PUT", body: values(event) })}>
-              <PasswordInput
-                label="Current password"
-                name="currentPassword"
-                autoComplete="current-password"
-                hint="Leave empty if you have only used Google or Telegram"
-                error={password.fields.currentPassword}
-              />
+              {me.hasPassword && <PasswordInput label="Current password" name="currentPassword" autoComplete="current-password" required error={password.fields.currentPassword} />}
               <PasswordInput label="New password" name="password" autoComplete="new-password" minLength={8} required hint="At least 8 characters" error={password.fields.password} />
               <Button type="submit" busy={password.isPending}>
-                Change password
+                {me.hasPassword ? "Change password" : "Save password"}
               </Button>
             </form>
           </Section>
@@ -97,7 +126,7 @@ export const Profile = () => {
       </div>
       <Dialog open={isClosing} onClose={() => setIsClosing(false)} title="Close your account?" description="This can't be undone.">
         <form className="space-y-5" onSubmit={(event) => closing.send({ path: "/me", method: "DELETE", body: values(event) })}>
-          <PasswordInput label="Your password" name="currentPassword" autoComplete="current-password" error={closing.fields.currentPassword} />
+          {me.hasPassword && <PasswordInput label="Your password" name="currentPassword" autoComplete="current-password" required error={closing.fields.currentPassword} />}
           <DialogActions onClose={() => setIsClosing(false)}>
             <Button type="submit" look="danger" busy={closing.isPending}>
               Close account

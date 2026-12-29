@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import type { FormEvent } from "react"
+import { ContactInput } from "@/components/auth/contact-input"
 import { OtherWays } from "@/components/auth/other-ways"
 import { Heading, Note } from "@/components/auth/parts"
 import { Button } from "@/components/ui/button"
@@ -11,8 +12,8 @@ import { useSend } from "@/lib/hooks"
 
 const SignupPage = () => {
   const router = useRouter()
-  const { send, isPending, error, fields } = useSend<{ email: string }>({
-    onDone: ({ email }) => router.push(`/verify?email=${encodeURIComponent(email)}`),
+  const { send, isPending, error, fields } = useSend<{ contact: string }>({
+    onDone: ({ contact }) => router.push(`/verify?to=${encodeURIComponent(contact)}`),
   })
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -25,7 +26,7 @@ const SignupPage = () => {
       {error && !hasFields && <Note bad>{error.message}</Note>}
       <form onSubmit={submit} className="space-y-5">
         <Input label="Your name" name="username" autoComplete="name" required error={fields.username} />
-        <Input label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
+        <ContactInput error={fields.contact} />
         <PasswordInput
           label="Password"
           name="password"

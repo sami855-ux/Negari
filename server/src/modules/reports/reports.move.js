@@ -4,6 +4,7 @@ import prisma from "../../lib/prisma.js"
 import { emitTo } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
 import { notify } from "../../services/notify.js"
+import { findAdmins } from "../../services/people.js"
 import { getSettings } from "../../services/settings.js"
 import { tellReporter } from "../bots/tell.js"
 import { actionsFor, loadReport } from "./reports.access.js"
@@ -17,6 +18,10 @@ export const refresh = (report) =>
   [...new Set([report.reporterId, report.assignedToId, report.assignedToWorkerId, ...(report.alertTo ?? [])])]
     .filter(Boolean)
     .forEach((userId) => emitTo(userId, "report", { id: report.id }))
+
+/** Administrators see every emergency, so their screens keep up too. */
+export const refreshAlerts = async ({ id, alertTo }) =>
+  [...new Set([...alertTo, ...(await findAdmins())])].forEach((userId) => emitTo(userId, "alert", { id }))
 
 export const addEvent = (reportId, type, actor, { note, label, images = [] } = {}, db = prisma) =>
   db.reportEvent.create({ data: { reportId, type, actorId: actor?.id, actorRole: actor?.role, note, label, images } })
@@ -74,6 +79,7 @@ export const apply = async (report, user, { data, event, label, note, images, al
     return row
   })
   after?.()
+  if (seesAlert) await refreshAlerts(report)
   const joined = updated._count.joined ? await prisma.report.findMany({ where: { mergedIntoId: id } }) : []
 
   // The log must not name someone who asked to stay anonymous.

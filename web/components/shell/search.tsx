@@ -11,7 +11,7 @@ import { query } from "@/lib/api"
 import { REPORTS_TITLE, ROLES, STATUSES, place } from "@/lib/format"
 import { useDebounced, useList } from "@/lib/hooks"
 import type { Me, Report, User } from "@/lib/types"
-import { HELP, groupsFor } from "./nav"
+import { HELP, groupsFor, setupFor } from "./nav"
 
 type Hit = { key: string; group: string; label: string; note?: string; href: string; mark: ReactNode }
 
@@ -27,7 +27,7 @@ const useHits = (me: Me, text: string, isOpen: boolean): { hits: Hit[]; isLoadin
   const reports = useList<Report>(isLong ? `/reports${query({ q, pageSize: 6 })}` : null)
   const people = useList<User>(isLong && me.permissions.canViewUsers ? `/users${query({ q, pageSize: 4 })}` : null)
   const typed = text.trim().toLowerCase()
-  const pages = [...groupsFor(me).flat(), HELP].filter(({ label }) => label.toLowerCase().includes(typed))
+  const pages = [...groupsFor(me).flat().filter(({ also }) => !also), ...(typed ? setupFor(me) : []), HELP].filter((page, index, all) => all.findIndex(({ href }) => href === page.href) === index).filter(({ label }) => label.toLowerCase().includes(typed))
   const hits: Hit[] = [
     ...(me.role === "CITIZEN" && "report a problem".includes(typed)
       ? [{ key: "new", group: "Go to", label: "Report a problem", href: "/reports/new", mark: <Mark icon={Plus} /> }]
@@ -48,7 +48,7 @@ const useHits = (me: Me, text: string, isOpen: boolean): { hits: Hit[]; isLoadin
           key: user.id,
           group: "People",
           label: user.username,
-          note: [ROLES[user.role].name, user.email].filter(Boolean).join(", "),
+          note: [ROLES[user.role].name, user.email ?? user.phone].filter(Boolean).join(", "),
           href: `/people/${user.id}`,
           mark: <Avatar person={user} />,
         }))
