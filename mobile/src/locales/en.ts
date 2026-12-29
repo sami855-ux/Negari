@@ -108,6 +108,7 @@ const en = {
   "tab.inbox": "Inbox",
   "tab.profile": "Profile",
 
+  "offline.short": "No connection",
   "offline.banner": "No connection. You see what was saved.",
   "offline.kept": "Saved on your phone. It is sent by itself once you are online.",
   "offline.sent": "\"{title}\" was sent",
@@ -336,6 +337,7 @@ const en = {
 
   "map.all": "All",
   "map.empty": "Nothing on the map yet",
+  "map.gone": "The map can't be shown. Tap to try again.",
 
   "inbox.notifications": "Notifications",
   "inbox.messages": "Messages",
@@ -412,6 +414,10 @@ const en = {
   "help.OFFICER.3a": "Choose \"Ask for details\". The resident gets your question and the report waits for the answer.",
   "help.OFFICER.4": "Where are statistics and people?",
   "help.OFFICER.4a": "On the website. Sign in there with the same account.",
+
+  "field.email": "Enter a valid email address.",
+  "field.username": "Enter your name, with at least 2 letters.",
+  "field.password": "Use between 8 and 72 characters.",
 
   "error.title": "This didn't work",
   "error.crash": "Something went wrong",

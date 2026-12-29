@@ -51,7 +51,7 @@ const Password = () => {
         value={values.currentPassword}
         onChangeText={(currentPassword) => setValues({ ...values, currentPassword })}
         autoComplete="current-password"
-        error={fields.currentPassword && t("error.BAD_PASSWORD")}
+        error={fields.currentPassword}
       />
       <PasswordField
         label={t("account.new")}
@@ -110,7 +110,7 @@ const Close = () => {
           hint={t("account.currentHint")}
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          error={fields.currentPassword && t("error.BAD_PASSWORD")}
+          error={fields.currentPassword}
         />
       </Confirm>
     </Card>

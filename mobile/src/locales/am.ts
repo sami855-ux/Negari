@@ -110,6 +110,7 @@ const am: Record<Key, string> = {
   "tab.inbox": "መልእክት",
   "tab.profile": "መገለጫ",
 
+  "offline.short": "ኢንተርኔት የለም",
   "offline.banner": "ኢንተርኔት የለም። የተቀመጠውን እያዩ ነው።",
   "offline.kept": "ስልክዎ ላይ ተቀምጧል። ኢንተርኔት ሲኖር በራሱ ይላካል።",
   "offline.sent": "\"{title}\" ተልኳል",
@@ -338,6 +339,7 @@ const am: Record<Key, string> = {
 
   "map.all": "ሁሉም",
   "map.empty": "ካርታው ላይ እስካሁን ምንም የለም",
+  "map.gone": "ካርታውን ማሳየት አልተቻለም። እንደገና ለመሞከር ይንኩ።",
 
   "inbox.notifications": "ማሳወቂያዎች",
   "inbox.messages": "መልእክቶች",
@@ -413,6 +415,10 @@ const am: Record<Key, string> = {
   "help.OFFICER.3a": "\"ዝርዝር ጠይቅ\" የሚለውን ይምረጡ። ጥያቄዎ ለነዋሪው ይደርሳል፤ ሪፖርቱም መልሱን ይጠብቃል።",
   "help.OFFICER.4": "ስታቲስቲክስና ሰዎች የት አሉ?",
   "help.OFFICER.4a": "በድረ ገጹ ላይ። በተመሳሳይ መለያ ይግቡ።",
+
+  "field.email": "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።",
+  "field.username": "ስምዎን ያስገቡ። ቢያንስ 2 ፊደላት ይሁን።",
+  "field.password": "ከ8 እስከ 72 ፊደላት ወይም ቁጥሮች ይጠቀሙ።",
 
   "error.title": "ይህ አልተሳካም",
   "error.crash": "ችግር ተፈጥሯል",

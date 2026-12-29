@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "@/components/toast"
 import { ApiError, api, request } from "./api"
-import { explain } from "./i18n"
+import { explain, explainFields } from "./i18n"
 import type { Config, PageMeta } from "./types"
 
 export const useGet = <T>(path: string | null, options: { staleTime?: number } = {}) =>
@@ -70,8 +70,7 @@ export const useSend = <T = unknown>({
       if (!quiet && !(error instanceof ApiError && Object.keys(error.fields).length)) toast.error(explain(error))
     },
   })
-  const fields = mutation.error instanceof ApiError ? mutation.error.fields : {}
-  return { ...mutation, send: mutation.mutate, sendAsync: mutation.mutateAsync, fields }
+  return { ...mutation, send: mutation.mutate, sendAsync: mutation.mutateAsync, fields: explainFields(mutation.error) }
 }
 
 export const useDebounced = <T>(value: T, delay = 300) => {

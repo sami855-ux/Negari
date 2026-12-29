@@ -7,7 +7,7 @@ import Animated, { FadeInDown, FadeOutUp, LinearTransition } from "react-native-
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useText } from "@/lib/i18n"
 import { useNetwork } from "@/lib/network"
-import { useTone } from "@/lib/session"
+import { useSession, useTone } from "@/lib/session"
 import { colors } from "@/lib/theme"
 import { IconButton } from "./button"
 import { Text } from "./text"
@@ -16,12 +16,13 @@ export const goBack = () => (router.canGoBack() ? router.back() : router.replace
 
 export const OfflineBar = () => {
   const { t } = useText()
+  const { me } = useSession()
   if (useNetwork()) return null
   return (
     <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutUp.duration(150)} style={styles.offline}>
       <CloudOff size={15} color={colors.white} />
       <Text look="small" color={colors.white}>
-        {t("offline.banner")}
+        {t(me ? "offline.banner" : "offline.short")}
       </Text>
     </Animated.View>
   )

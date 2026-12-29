@@ -3,11 +3,11 @@ import { type ReactNode, createContext, use, useEffect, useEffectEvent, useState
 import { AppState } from "react-native"
 import { type Socket, io } from "socket.io-client"
 import { toast } from "@/components/toast"
-import { API_URL, getToken } from "./api"
+import { API_URL, getToken, markOnline } from "./api"
 import { useRefresh } from "./hooks"
 import { explain, t } from "./i18n"
 import { closeOutbox, flush, openOutbox } from "./outbox"
-import { markOnline, useNetwork } from "./network"
+import { useNetwork } from "./network"
 import { useSession } from "./session"
 import type { Notice } from "./types"
 

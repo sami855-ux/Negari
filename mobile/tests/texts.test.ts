@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { explain, setLocale, t, tn } from "../src/lib/i18n"
+import { explain, explainFields, setLocale, t, tn } from "../src/lib/i18n"
 import am from "../src/locales/am"
 import en, { type Key } from "../src/locales/en"
 
@@ -29,5 +29,15 @@ test("problems are explained in the reader's language", () => {
   assert.equal(explain({ code: "BAD_CREDENTIALS" }), am["error.BAD_CREDENTIALS"])
   assert.equal(explain(unknown), am["error.FAILED"])
   assert.equal(t("home.hello", { name: "ሃና" }), am["home.hello"].replace("{name}", "ሃና"))
+  setLocale("en")
+})
+
+test("problems with a field are explained in the reader's language too", () => {
+  const typo = { code: "INVALID_INPUT", message: "Enter a valid email address", fields: { email: "Enter a valid email address" } }
+  const wrong = { code: "BAD_PASSWORD", fields: { currentPassword: "Not right" } }
+  setLocale("am")
+  assert.deepEqual(explainFields(typo), { email: am["field.email"] })
+  assert.deepEqual(explainFields(wrong), { currentPassword: am["error.BAD_PASSWORD"] })
+  assert.deepEqual(explainFields(null), {})
   setLocale("en")
 })

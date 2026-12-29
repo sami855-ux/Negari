@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query"
 import type { PageMeta } from "./types"
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || "https://negari.onrender.com").replace(/\/$/, "")
@@ -27,6 +28,9 @@ export const whenExpired = (run: () => void) => {
   onExpired = run
 }
 
+/** An answer from the server is the best proof of a connection, whatever the phone thinks. */
+export const markOnline = () => onlineManager.setOnline(true)
+
 type Options = { method?: string; body?: unknown; signal?: AbortSignal; key?: string }
 
 export const request = async <T, M = PageMeta>(path: string, { method, body, signal, key }: Options = {}) => {
@@ -51,6 +55,7 @@ export const request = async <T, M = PageMeta>(path: string, { method, body, sig
       credentials: "omit",
     })
     text = response.status === 204 ? "" : await response.text()
+    markOnline()
   } catch (error) {
     if (signal?.aborted) throw error
     throw new ApiError(0, "OFFLINE")

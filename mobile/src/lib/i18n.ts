@@ -61,6 +61,15 @@ export const explain = (error: unknown) => {
   if (isKey(key)) return t(key)
   return locale === "en" && message ? message : t("error.FAILED")
 }
+/** What to show below each field that wasn't right. */
+export const explainFields = (error: unknown): Record<string, string> => {
+  const { code, fields = {} } = (error ?? {}) as { code?: string; fields?: Record<string, string> }
+  const say = (name: string) => {
+    const key = `field.${name}`
+    return code === "INVALID_INPUT" && isKey(key) ? t(key) : explain(error)
+  }
+  return Object.fromEntries(Object.keys(fields).map((name) => [name, say(name)]))
+}
 
 export const useText = () => {
   const current = useSyncExternalStore(listen, getLocale, getLocale)

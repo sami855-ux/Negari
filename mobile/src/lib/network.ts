@@ -1,22 +1,24 @@
 import { onlineManager } from "@tanstack/react-query"
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from "expo-network"
 import { useSyncExternalStore } from "react"
-
-const isOn = ({ isConnected, isInternetReachable }: NetworkState) => isConnected !== false && isInternetReachable !== false
+import { api } from "./api"
 
 /** Tells React Query and the outbox when the phone has a connection again. */
 export const watchNetwork = () => {
   onlineManager.setEventListener((setOnline) => {
-    getNetworkStateAsync()
-      .then((state) => setOnline(isOn(state)))
-      .catch(() => {})
-    const watcher = addNetworkStateListener((state) => setOnline(isOn(state)))
+    let latest = 0
+    const follow = async ({ isConnected, isInternetReachable }: NetworkState) => {
+      const turn = ++latest
+      if (isConnected === false) return setOnline(false)
+      // Android asks a Google page if the internet works, and some networks block it. Then our own server decides.
+      const isReachable = isInternetReachable !== false || (await api("/health").then(() => true, () => false))
+      if (turn === latest) setOnline(isReachable)
+    }
+    getNetworkStateAsync().then(follow).catch(() => {})
+    const watcher = addNetworkStateListener(follow)
     return () => watcher.remove()
   })
 }
-
-/** Some networks look closed to the phone although the server can be reached. */
-export const markOnline = () => onlineManager.setOnline(true)
 
 const listen = (listener: () => void) => onlineManager.subscribe(listener)
 const read = () => onlineManager.isOnline()

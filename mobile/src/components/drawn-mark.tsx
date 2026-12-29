@@ -30,7 +30,7 @@ const Stop = ({ x, y, role, start, isLast, isStill }: { x: number; y: number; ro
   const radius = useSharedValue(isStill ? 3.3 : 0)
   useEffect(() => {
     const grow = withDelay(start, withTiming(3.3, { duration: 320, easing: Easing.out(Easing.back(2)) }))
-    const breathe = withRepeat(withSequence(withTiming(3.8, { duration: 900 }), withTiming(3.3, { duration: 900 })), -1)
+    const breathe = withRepeat(withSequence(withTiming(3.8, { duration: 900 }), withTiming(3.3, { duration: 900 })), 2)
     radius.set(isStill ? 3.3 : isLast ? withSequence(grow, breathe) : grow)
   }, [isLast, isStill, radius, start])
   const size = useAnimatedProps(() => ({ r: radius.get() }))

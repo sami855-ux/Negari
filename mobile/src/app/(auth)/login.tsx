@@ -8,7 +8,7 @@ import { Screen } from "@/components/screen"
 import { Text } from "@/components/text"
 import { toast } from "@/components/toast"
 import { ApiError, api } from "@/lib/api"
-import { explain, useText } from "@/lib/i18n"
+import { explain, explainFields, useText } from "@/lib/i18n"
 import { useSession } from "@/lib/session"
 import type { Me } from "@/lib/types"
 
@@ -17,19 +17,20 @@ export default function Login() {
   const { signIn } = useSession()
   const password = useRef<ComponentRef<typeof TextInput>>(null)
   const [values, setValues] = useState({ email: "", password: "" })
-  const [problem, setProblem] = useState<string>()
+  const [problems, setProblems] = useState<Record<string, string>>({})
   const [isBusy, setIsBusy] = useState(false)
 
   const submit = async () => {
     const email = values.email.trim()
     if (!email || !values.password || isBusy) return
     setIsBusy(true)
-    setProblem(undefined)
+    setProblems({})
     try {
       await signIn(await api<{ user: Me; token: string }>("/auth/login", { body: { ...values, email } }))
     } catch (error) {
       if (error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED") router.push({ pathname: "/verify", params: { email } })
-      else if (error instanceof ApiError && error.status === 401) setProblem(explain(error))
+      else if (error instanceof ApiError && error.status === 401) setProblems({ password: explain(error) })
+      else if (error instanceof ApiError && error.status === 422) setProblems(explainFields(error))
       else toast.error(explain(error))
       setIsBusy(false)
     }
@@ -50,6 +51,7 @@ export default function Login() {
         returnKeyType="next"
         submitBehavior="submit"
         onSubmitEditing={() => password.current?.focus()}
+        error={problems.email}
       />
       <PasswordField
         ref={password}
@@ -60,7 +62,7 @@ export default function Login() {
         textContentType="password"
         returnKeyType="go"
         onSubmitEditing={submit}
-        error={problem}
+        error={problems.password}
       />
       <View style={{ gap: 10 }}>
         <Button onPress={submit} busy={isBusy} disabled={!values.email || !values.password}>
