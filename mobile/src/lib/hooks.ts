@@ -5,7 +5,7 @@ import { ApiError, api, request } from "./api"
 import { explain, explainFields } from "./i18n"
 import type { Config, PageMeta } from "./types"
 
-export const useGet = <T>(path: string | null, options: { staleTime?: number } = {}) =>
+export const useGet = <T>(path: string | null, options: { staleTime?: number; refetchInterval?: number } = {}) =>
   useQuery({
     queryKey: [path],
     queryFn: ({ signal }) => api<T>(path!, { signal }),

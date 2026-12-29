@@ -1,6 +1,6 @@
 import { ETHIOPIAN_MONTHS, toEthiopian } from "./ethiopian"
 import { type Key, getLocale, isKey, t } from "./i18n"
-import type { Report, Role } from "./types"
+import type { HoldReason, Report, Role, Spot, TrailEvent } from "./types"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const two = (value: number) => String(value).padStart(2, "0")
@@ -22,6 +22,33 @@ export const clock = (input: string | Date) => {
 
 export const dateTime = (input: string | Date) => `${date(input).replace(/,? \d{4}$/, "")}, ${clock(input)}`
 
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const
+export const weekday = (input: string | Date) => t(`day.${DAYS[new Date(input).getDay()]}`)
+
+/** The day and month apart, for a day that looks torn off a calendar. */
+export const dayParts = (input: string | Date) => {
+  const [first, second] = date(input).replace(/,? \d{4}$/, "").split(" ")
+  return getLocale() === "am" ? { month: first, day: second } : { month: second, day: first }
+}
+
+export const dayOf = (input: string | Date) => `${weekday(input)}, ${date(input).replace(/,? \d{4}$/, "")}`
+const dayAndTime = (input: string | Date) => `${dayOf(input)}, ${clock(input)}`
+export const span = (from: string, to: string) =>
+  t("time.span", { from: dayAndTime(from), to: new Date(from).toDateString() === new Date(to).toDateString() ? clock(to) : dayAndTime(to) })
+
+const grouped = (amount: number) => {
+  const [whole, part] = String(Math.round(amount * 100) / 100).split(".")
+  return whole.replace(/\B(?=(\d{3})+$)/g, ",") + (part ? `.${part.padEnd(2, "0")}` : "")
+}
+export const number = grouped
+export const money = (amount: number) => t("cost.birr", { amount: grouped(amount) })
+
+/** People write 1,250.50 and 1 250 for the same kind of thing. */
+export const amountOf = (text: string) => {
+  const value = Number(text.replace(/[\s,]/g, ""))
+  return text.trim() && Number.isFinite(value) && value >= 0 ? value : null
+}
+
 export const ago = (input: string | Date) => {
   const minutes = Math.floor((Date.now() - new Date(input).getTime()) / 60_000)
   if (minutes < 1) return t("time.now")
@@ -34,6 +61,14 @@ export const ago = (input: string | Date) => {
 
 export const distance = (meters: number) => (meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`)
 
+export const metersBetween = (one: Spot, other: Spot) => {
+  const rad = Math.PI / 180
+  const a =
+    Math.sin(((other.latitude - one.latitude) * rad) / 2) ** 2 +
+    Math.cos(one.latitude * rad) * Math.cos(other.latitude * rad) * Math.sin(((other.longitude - one.longitude) * rad) / 2) ** 2
+  return Math.round(12_742_000 * Math.asin(Math.sqrt(a)))
+}
+
 export const place = ({ location, region }: Pick<Report, "location" | "region">) =>
   [location.address, location.area ?? region?.name].filter(Boolean).join(", ") || location.city || t("place.pinned")
 
@@ -44,6 +79,13 @@ export const categoryName = ({ name }: { name: string }) => {
 }
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0]
+
+/** What happened, with the name or reason that belongs to it. */
+export const eventTitle = ({ type, label }: Pick<TrailEvent, "type" | "label">) => {
+  const named = `event.${type}.named`
+  if (!label || !isKey(named)) return t(`event.${type}`)
+  return t(named, { name: type === "HELD" ? t(`hold.${label as HoldReason}`) : label })
+}
 
 export type Step = { key: Key; role: Role; state: "done" | "now" | "next" }
 

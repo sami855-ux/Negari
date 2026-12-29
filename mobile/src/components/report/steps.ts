@@ -1,14 +1,33 @@
+import { router } from "expo-router"
 import { useState } from "react"
-import { useRefresh } from "@/lib/hooks"
+import { useRefresh, useSend } from "@/lib/hooks"
 import { type Key, explain, useText } from "@/lib/i18n"
 import { post, useOutbox } from "@/lib/outbox"
-import type { Action, Me, Photo, Report } from "@/lib/types"
+import type { Me, Photo, Report, Step } from "@/lib/types"
 import { toast } from "../toast"
 
-export type FormAction = Exclude<Action, "reassign" | "edit" | "delete" | "withdraw" | "support" | "start">
-export type Step = FormAction | "start"
+const DIRECT = ["answer-alert", "resume", "start"] as const
+type DirectStep = (typeof DIRECT)[number]
+export type FormAction = Exclude<Step, DirectStep>
+const isDirect = (step: Step): step is DirectStep => (DIRECT as readonly Step[]).includes(step)
 
-const ORDER: Step[] = ["confirm", "verify", "start", "resolve", "provide-info", "assign", "progress", "request-info", "reopen", "reject"]
+const ORDER: Step[] = [
+  "answer-alert",
+  "confirm",
+  "verify",
+  "resume",
+  "start",
+  "resolve",
+  "provide-info",
+  "assign",
+  "progress",
+  "hold",
+  "request-info",
+  "reassign",
+  "hand-back",
+  "reopen",
+  "reject",
+]
 export const stepsOf = (report: Report) => ORDER.filter((step) => report.actions?.includes(step))
 
 export const stepName = (step: Step, report: Report): Key => {
@@ -20,9 +39,9 @@ export const stepName = (step: Step, report: Report): Key => {
 /** The one thing this person should do now. Staff may do more, but then the report waits for someone else. */
 export const mainStep = (report: Report, { role }: Me): Step | undefined => {
   const steps = stepsOf(report)
-  if (role === "CITIZEN" || role === "WORKER") return steps[0]
+  if (role === "CITIZEN" || role === "WORKER" || steps[0] === "answer-alert") return steps[0]
   if (steps.includes("verify")) return "verify"
-  if (steps.includes("assign") && !report.worker) return "assign"
+  if (steps.includes("assign") && !report.worker && !report.partner && !report.hold) return "assign"
 }
 
 export const nextLine = (report: Report, me: Me): Key => {
@@ -47,7 +66,8 @@ export const useStep = (report: Pick<Report, "id" | "title"> | undefined) => {
     if (!report || isBusy) return false
     setIsBusy(true)
     try {
-      const sent = await post<Report>({ path: `/reports/${report.id}/${step}`, step, title: report.title, reportId: report.id, values, photos })
+      const path = `/reports/${report.id}/${step === "cost" ? "costs" : step}`
+      const sent = await post<Report>({ path, step, title: report.title, reportId: report.id, values, photos })
       if (sent) toast.success(t(`do.${step}.done`))
       else toast.info(t("offline.title"), { hint: t("offline.kept") })
       await refresh("/reports")
@@ -61,6 +81,24 @@ export const useStep = (report: Pick<Report, "id" | "title"> | undefined) => {
     }
   }
   return { take, isBusy }
+}
+
+/** This never waits in the outbox. An answer that arrives an hour later would tell everyone the wrong thing. */
+export const useAnswer = (reportId: string) => {
+  const { t } = useText()
+  const { send, isPending } = useSend({ done: t("do.answer-alert.done"), refresh: ["/reports"] })
+  return { answer: () => send({ path: `/reports/${reportId}/answer-alert` }), isPending }
+}
+
+export const useGo = (report: Report) => {
+  const { take, isBusy } = useStep(report)
+  const { answer, isPending } = useAnswer(report.id)
+  const go = (step: Step) => {
+    if (step === "answer-alert") answer()
+    else if (isDirect(step)) take(step)
+    else router.push({ pathname: "/report/[id]/[action]", params: { id: report.id, action: step } })
+  }
+  return { go, isBusy: isBusy || isPending }
 }
 
 export const useWaiting = (reportId: string | undefined) => useOutbox().items.some((item) => item.reportId === reportId)

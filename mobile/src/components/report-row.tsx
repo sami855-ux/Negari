@@ -22,7 +22,7 @@ export const ReportRow = memo(function ReportRow({ report }: { report: Report })
       depth={0.98}
       onPressIn={() => warmUp(report.id)}
       onPress={() => openReport(report.id)}
-      accessibilityLabel={`${report.title}, ${t(`status.${report.status}`)}`}
+      accessibilityLabel={`${report.title}, ${t(report.hold ? "status.HELD" : `status.${report.status}`)}`}
       style={styles.row}
     >
       <Ring report={report} />
@@ -34,7 +34,7 @@ export const ReportRow = memo(function ReportRow({ report }: { report: Report })
           {report.distance === undefined ? place(report) : t("place.away", { distance: distance(report.distance) })}
         </Text>
         <View style={styles.facts}>
-          <StatusTag status={report.status} />
+          <StatusTag status={report.status} isHeld={Boolean(report.hold)} />
           {report.supportCount > 0 && (
             <View style={styles.support}>
               <ThumbsUp size={13} color={colors.muted} />

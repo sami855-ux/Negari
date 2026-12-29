@@ -7,6 +7,7 @@ import { Section, Stars } from "../bits"
 import type { Viewing } from "../photos"
 import { Press } from "../press"
 import { Text } from "../text"
+import { ProofLine } from "./proof"
 
 export const Result = ({ report, onOpen }: { report: Report; onOpen: (viewing: Viewing) => void }) => {
   const { t } = useText()
@@ -23,6 +24,7 @@ export const Result = ({ report, onOpen }: { report: Report; onOpen: (viewing: V
           ))}
         </View>
       )}
+      <ProofLine report={report} />
       {resolutionNote && <Text>{resolutionNote}</Text>}
       {feedback && (
         <View style={styles.feedback}>

@@ -25,6 +25,7 @@
       map.attributionControl.setPrefix(false)
       let tiles, mode, marked, me, fitted
       const pins = new Map()
+      const areas = new Map()
       const icon = (fill, size, chosen) =>
         L.divIcon({ className: chosen ? "chosen" : "", iconSize: [size, size], html: `<span class="pin" style="background:${fill}"></span>` })
 
@@ -61,6 +62,19 @@
             pins.set(key, pin)
           } else pin.setLatLng([latitude, longitude]).setIcon(look)
           pin.setZIndexOffset(chosen ? 1000 : 0)
+        }
+
+        const work = new Set(state.areas.map(({ key }) => key))
+        for (const [key, area] of areas) if (!work.has(key)) (area.remove(), areas.delete(key))
+        for (const { key, latitude, longitude, radius } of state.areas) {
+          const chosen = key === state.chosen
+          const look = { color: "#8a5a00", weight: chosen ? 3 : 2, dashArray: "6 6", fillColor: "#f2b632", fillOpacity: chosen ? 0.34 : 0.18 }
+          let area = areas.get(key)
+          if (!area) {
+            area = L.circle([latitude, longitude], { radius, ...look }).addTo(map).bringToBack()
+            area.on("click", (event) => (L.DomEvent.stop(event), tell({ type: "press", key })))
+            areas.set(key, area)
+          } else area.setLatLng([latitude, longitude]).setRadius(radius).setStyle(look)
         }
 
         if (state.me) {

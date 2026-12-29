@@ -1,5 +1,5 @@
 import { router } from "expo-router"
-import { MessageCircle } from "@/components/icons"
+import { Building2, type LucideIcon, MessageCircle, UsersRound } from "@/components/icons"
 import { StyleSheet, View } from "react-native"
 import { useText } from "@/lib/i18n"
 import { useMe } from "@/lib/session"
@@ -35,6 +35,22 @@ const Line = ({ person, label }: { person: Person | null; label: string }) => {
   )
 }
 
+const TeamLine = ({ name, label, icon: Icon }: { name: string; label: string; icon: LucideIcon }) => (
+  <View style={styles.line}>
+    <View style={styles.mark}>
+      <Icon size={21} color={colors.ink} />
+    </View>
+    <View style={styles.text}>
+      <Text look="strong" numberOfLines={1}>
+        {name}
+      </Text>
+      <Text look="small" color={colors.muted}>
+        {label}
+      </Text>
+    </View>
+  </View>
+)
+
 export const People = ({ report }: { report: Report }) => {
   const { t } = useText()
   return (
@@ -42,6 +58,13 @@ export const People = ({ report }: { report: Report }) => {
       <Line person={report.reporter ?? null} label={report.isAnonymous && report.isMine ? t("detail.hidden") : t("role.CITIZEN")} />
       {report.officer && <Line person={report.officer} label={t("role.OFFICER")} />}
       {report.worker && <Line person={report.worker} label={t("role.WORKER")} />}
+      {report.team && (
+        <TeamLine
+          name={report.team.name}
+          icon={report.team.kind === "PARTNER" ? Building2 : UsersRound}
+          label={t(report.team.kind === "PARTNER" ? "detail.partner" : "detail.team")}
+        />
+      )}
     </View>
   )
 }
@@ -49,5 +72,6 @@ export const People = ({ report }: { report: Report }) => {
 const styles = StyleSheet.create({
   list: { gap: 16, paddingTop: 6 },
   line: { flexDirection: "row", alignItems: "center", gap: 14 },
+  mark: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.fill },
   text: { flex: 1, gap: 1 },
 })

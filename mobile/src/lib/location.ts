@@ -1,7 +1,7 @@
 import * as Location from "expo-location"
 import { Platform } from "react-native"
 import type { Key } from "./i18n"
-import type { Spot } from "./types"
+import type { Position, Spot } from "./types"
 
 export class LocationError extends Error {
   text: Key
@@ -11,10 +11,10 @@ export class LocationError extends Error {
   }
 }
 
-const spotOf = ({ coords }: Location.LocationObject): Spot => ({ latitude: coords.latitude, longitude: coords.longitude })
+const spotOf = ({ coords }: Location.LocationObject): Position => ({ latitude: coords.latitude, longitude: coords.longitude, accuracy: Math.round(coords.accuracy ?? 200) })
 const giveUp = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))
 
-export const findMe = async (): Promise<Spot> => {
+export const findMe = async (): Promise<Position> => {
   const { granted } = await Location.requestForegroundPermissionsAsync()
   if (!granted) throw new LocationError("location.denied")
   if (!(await Location.hasServicesEnabledAsync())) throw new LocationError("location.off")

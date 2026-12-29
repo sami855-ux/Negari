@@ -1,26 +1,68 @@
-import { MailCheck } from "@/components/icons"
+import { router } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
 import { Empty } from "@/components/bits"
 import { Button } from "@/components/button"
-import { Field } from "@/components/field"
+import { CodeField, ContactField, isPhone } from "@/components/contact"
+import { PasswordField } from "@/components/field"
+import { MailCheck } from "@/components/icons"
 import { Screen, goBack } from "@/components/screen"
 import { Text } from "@/components/text"
-import { useSend } from "@/lib/hooks"
-import { useText } from "@/lib/i18n"
+import { useConfig, useSend } from "@/lib/hooks"
+import { explain, useText } from "@/lib/i18n"
 import { colors } from "@/lib/theme"
+
+const Head = ({ title, hint }: { title: string; hint: string }) => (
+  <View style={{ gap: 6 }}>
+    <Text look="title" accessibilityRole="header">
+      {title}
+    </Text>
+    <Text color={colors.muted}>{hint}</Text>
+  </View>
+)
+
+const NewPassword = ({ contact }: { contact: string }) => {
+  const { t } = useText()
+  const [code, setCode] = useState("")
+  const [password, setPassword] = useState("")
+  const { send, isPending, error, fields } = useSend({ done: t("auth.passwordSaved"), onDone: () => router.replace("/login"), quiet: true })
+  const submit = () => send({ path: "/auth/reset-password", body: { contact, code, password } })
+  const isReady = code.length === 6 && password.length >= 8
+  return (
+    <Screen>
+      <Head title={t("auth.checkMessages")} hint={t("auth.codeMaybe", { contact })} />
+      <CodeField value={code} onChange={setCode} error={error && !fields.password ? explain(error) : undefined} />
+      <PasswordField
+        label={t("account.new")}
+        hint={t("auth.passwordHint")}
+        value={password}
+        onChangeText={setPassword}
+        autoComplete="new-password"
+        textContentType="newPassword"
+        error={fields.password}
+        onSubmitEditing={() => isReady && submit()}
+      />
+      <Button onPress={submit} busy={isPending} disabled={!isReady}>
+        {t("auth.savePassword")}
+      </Button>
+    </Screen>
+  )
+}
 
 export default function ForgotPassword() {
   const { t } = useText()
-  const [email, setEmail] = useState("")
+  const takesPhones = useConfig()?.phoneNumbers
+  const [value, setValue] = useState("")
+  const contact = value.trim()
   const { send, isPending, isSuccess, fields } = useSend()
-  const submit = () => send({ path: "/auth/forgot-password", body: { email: email.trim() } })
+  const submit = () => send({ path: "/auth/forgot-password", body: { contact } })
 
+  if (isSuccess && isPhone(contact)) return <NewPassword contact={contact} />
   if (isSuccess) {
     return (
       <Screen>
         <Empty icon={MailCheck} title={t("auth.linkSent")}>
-          {t("auth.linkSentHint", { email: email.trim() })}
+          {t("auth.linkSentHint", { contact })}
         </Empty>
         <Button look="plain" onPress={goBack}>
           {t("back")}
@@ -30,24 +72,10 @@ export default function ForgotPassword() {
   }
   return (
     <Screen>
-      <View style={{ gap: 6 }}>
-        <Text look="title">{t("auth.forgotTitle")}</Text>
-        <Text color={colors.muted}>{t("auth.forgotHint")}</Text>
-      </View>
-      <Field
-        label={t("auth.email")}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="email"
-        keyboardType="email-address"
-        returnKeyType="send"
-        onSubmitEditing={submit}
-        error={fields.email}
-      />
-      <Button onPress={submit} busy={isPending} disabled={!email.trim()}>
-        {t("auth.sendLink")}
+      <Head title={t("auth.forgotTitle")} hint={t(takesPhones ? "auth.forgotHintPhone" : "auth.forgotHint")} />
+      <ContactField value={value} onChangeText={setValue} returnKeyType="send" onSubmitEditing={() => contact && submit()} error={fields.contact} />
+      <Button onPress={submit} busy={isPending} disabled={!contact}>
+        {t("next")}
       </Button>
     </Screen>
   )

@@ -79,7 +79,8 @@ export const WorkerHome = () => {
   const { data, error, refetch } = useList<Report>("/reports?sort=due&status=VERIFIED,IN_PROGRESS,RESOLVED&pageSize=50")
   const pull = usePull(refetch)
   const tasks = data?.data ?? []
-  const open = tasks.filter(({ status }) => status !== "RESOLVED")
+  const held = tasks.filter(({ status, hold }) => status !== "RESOLVED" && hold)
+  const open = tasks.filter(({ status, hold }) => status !== "RESOLVED" && !hold)
   const late = open.filter(({ isOverdue }) => isOverdue).length
   const waiting = tasks.filter(({ status, confirmedAt }) => status === "RESOLVED" && !confirmedAt)
   const next = open.find(({ status }) => status === "IN_PROGRESS") ?? open[0]
@@ -97,6 +98,7 @@ export const WorkerHome = () => {
         <>
           <Group title={t("tasks.working")} reports={rest.filter(({ status }) => status === "IN_PROGRESS")} />
           <Group title={t("tasks.toStart")} reports={rest.filter(({ status }) => status === "VERIFIED")} />
+          <Group title={t("tasks.held")} reports={held} />
           <Group title={t("tasks.waiting")} reports={waiting} />
           {!open.length && (
             <Empty icon={waiting.length ? CircleCheck : Coffee} title={t("tasks.empty")}>

@@ -1,18 +1,20 @@
 import Constants from "expo-constants"
 import { router, useIsFocused } from "expo-router"
-import { Bell, Camera, ChevronRight, CircleHelp, ClipboardList, Globe, KeyRound, Languages, LogOut, type LucideIcon } from "@/components/icons"
-import { type ReactNode, useEffect, useState } from "react"
+import { Bell, CalendarDays, Camera, CircleHelp, ClipboardList, Globe, Languages, LogOut, Repeat, Palmtree, UserRound, UserRoundCheck } from "@/components/icons"
+import { useEffect, useState } from "react"
 import { ActivityIndicator, Linking, StyleSheet, View } from "react-native"
 import { Avatar, RoleTag } from "@/components/bits"
 import { LanguageSwitch } from "@/components/language-switch"
+import { Line } from "@/components/line"
 import { Press } from "@/components/press"
 import { OfflineBar, TabPage } from "@/components/screen"
 import { Confirm } from "@/components/sheet"
 import { Text } from "@/components/text"
 import { toast } from "@/components/toast"
 import { api } from "@/lib/api"
+import { awayLine } from "@/lib/away"
 import { appendFile } from "@/lib/files"
-import { date } from "@/lib/format"
+import { date, dayOf } from "@/lib/format"
 import { useConfig, useSend } from "@/lib/hooks"
 import { explain, useText } from "@/lib/i18n"
 import { useOutbox } from "@/lib/outbox"
@@ -21,36 +23,6 @@ import { askForPush, pushStatus } from "@/lib/push"
 import { useMe, useSession, useTone } from "@/lib/session"
 import { colors } from "@/lib/theme"
 import type { Me } from "@/lib/types"
-
-type RowProps = { icon: LucideIcon; title: string; hint?: string; onPress?: () => void; right?: ReactNode; danger?: boolean }
-
-const Row = ({ icon: Icon, title, hint, onPress, right, danger }: RowProps) => {
-  const inside = (
-    <>
-      <View style={[styles.icon, danger && { backgroundColor: colors.dangerSoft }]}>
-        <Icon size={20} color={danger ? colors.danger : colors.ink} />
-      </View>
-      <View style={styles.rowText}>
-        <Text look="strong" color={danger ? colors.danger : colors.ink}>
-          {title}
-        </Text>
-        {hint && (
-          <Text look="small" color={colors.muted}>
-            {hint}
-          </Text>
-        )}
-      </View>
-      {right ?? (onPress && !danger && <ChevronRight size={20} color={colors.faint} />)}
-    </>
-  )
-  return onPress ? (
-    <Press depth={0.985} onPress={onPress} style={styles.row}>
-      {inside}
-    </Press>
-  ) : (
-    <View style={styles.row}>{inside}</View>
-  )
-}
 
 const Picture = () => {
   const { t } = useText()
@@ -97,6 +69,9 @@ export default function ProfilePage() {
     if (isFocused) pushStatus().then(setPush)
   }, [isFocused])
 
+  const isStaff = me.role !== "CITIZEN"
+  const isOffice = me.role === "OFFICER" || me.role === "ADMIN"
+
   const togglePush = async () => {
     if (push === "granted" || push === "denied") return Linking.openSettings()
     if (await askForPush()) toast.success(t("push.on"))
@@ -112,11 +87,9 @@ export default function ProfilePage() {
             <Text look="title" accessibilityRole="header">
               {me.username}
             </Text>
-            {me.email && (
-              <Text color={colors.muted} numberOfLines={1}>
-                {me.email}
-              </Text>
-            )}
+            <Text color={colors.muted} numberOfLines={1}>
+              {me.email ?? me.phone ?? t("account.telegram")}
+            </Text>
           </View>
           <View style={styles.role}>
             <RoleTag role={me.role} />
@@ -132,22 +105,28 @@ export default function ProfilePage() {
         </View>
         <OfflineBar />
         <View>
-          {me.role === "CITIZEN" && <Row icon={ClipboardList} title={t("reports.mine")} onPress={() => router.push("/reports")} />}
-          <Row icon={KeyRound} title={t("profile.account")} onPress={() => router.push("/account")} />
-          <Row icon={Languages} title={t("profile.language")} right={<LanguageSwitch onChange={(locale) => send({ path: "/me", method: "PATCH", body: { locale } })} />} />
+          {me.role === "CITIZEN" && <Line icon={ClipboardList} title={t("reports.mine")} onPress={() => router.push("/reports")} />}
+          {isStaff && <Line icon={Palmtree} title={t("away.title")} hint={awayLine(me.away)} onPress={() => router.push("/away")} />}
+          {me.standsInFor.map(({ id, username, until }) => (
+            <Line key={id} icon={UserRoundCheck} title={until ? t("away.standInUntil", { name: username, until: dayOf(until) }) : t("away.standIn", { name: username })} />
+          ))}
+          <Line icon={CalendarDays} title={t("plan.title")} onPress={() => router.push("/planned")} />
+          {isOffice && <Line icon={Repeat} title={t("spots.title")} onPress={() => router.push("/trouble-spots")} />}
+          <Line icon={UserRound} title={t("profile.account")} onPress={() => router.push("/account")} />
+          <Line icon={Languages} title={t("profile.language")} right={<LanguageSwitch onChange={(locale) => send({ path: "/me", method: "PATCH", body: { locale } })} />} />
           {push !== "unavailable" && (
-            <Row icon={Bell} title={t("profile.notifications")} hint={t(push === "granted" ? "profile.notificationsOn" : "profile.notificationsOff")} onPress={togglePush} />
+            <Line icon={Bell} title={t("profile.notifications")} hint={t(push === "granted" ? "profile.notificationsOn" : "profile.notificationsOff")} onPress={togglePush} />
           )}
-          <Row icon={CircleHelp} title={t("profile.help")} onPress={() => router.push("/help")} />
+          <Line icon={CircleHelp} title={t("profile.help")} onPress={() => router.push("/help")} />
           {config?.webUrl && (
-            <Row
+            <Line
               icon={Globe}
               title={t("profile.web")}
-              hint={me.role === "OFFICER" || me.role === "ADMIN" ? t("profile.webHint") : undefined}
+              hint={isOffice ? t("profile.webHint") : undefined}
               onPress={() => Linking.openURL(config.webUrl).catch(() => {})}
             />
           )}
-          <Row icon={LogOut} title={t("profile.signOut")} danger onPress={() => setIsLeaving(true)} />
+          <Line icon={LogOut} title={t("profile.signOut")} danger onPress={() => setIsLeaving(true)} />
         </View>
         <Text look="small" color={colors.muted}>
           {t("profile.version", { version: Constants.expoConfig?.version ?? "" })}
@@ -173,7 +152,4 @@ const styles = StyleSheet.create({
   person: { alignItems: "flex-start", gap: 16 },
   camera: { position: "absolute", right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: colors.white, alignItems: "center", justifyContent: "center" },
   role: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 },
-  row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 15, paddingVertical: 8 },
-  icon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: colors.fill },
-  rowText: { flex: 1, gap: 1 },
 })

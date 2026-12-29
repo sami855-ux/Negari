@@ -1,30 +1,30 @@
 import { Image } from "expo-image"
-import { Check, TriangleAlert } from "@/components/icons"
+import { Check, type LucideIcon, Pause, Siren, TriangleAlert } from "@/components/icons"
 import { StyleSheet, View } from "react-native"
-import { dateTime, trailSteps } from "@/lib/format"
-import { type Key, useText } from "@/lib/i18n"
+import { dateTime, eventTitle, trailSteps } from "@/lib/format"
+import { useText } from "@/lib/i18n"
 import { colors, tones } from "@/lib/theme"
-import type { Report, TrailEvent } from "@/lib/types"
+import type { EventType, Report, TrailEvent } from "@/lib/types"
 import { Press } from "./press"
 import { Text } from "./text"
 
 const REST = "#dde2e4"
+const MARKS: Partial<Record<EventType, LucideIcon>> = { ESCALATED: TriangleAlert, ALERTED: Siren, HELD: Pause }
 
 /** What happened so far and what comes next, like the way of a parcel. */
 export const Trail = ({ report, onPhoto }: { report: Report; onPhoto: (images: string[], index: number) => void }) => {
   const { t } = useText()
   const steps = trailSteps(report)
-  const past: (Partial<TrailEvent> & { id: string; name: Key })[] =
-    report.trail?.map((event) => ({ ...event, name: `event.${event.type}` as Key })) ??
-    steps.filter(({ state }) => state !== "next").map(({ key, role }) => ({ id: key, name: key, role }))
+  const past: (Partial<TrailEvent> & { id: string; name: string })[] =
+    report.trail?.map((event) => ({ ...event, name: eventTitle(event) })) ?? steps.filter(({ state }) => state !== "next").map(({ key, role }) => ({ id: key, name: t(key), role }))
   const ahead = report.status === "REJECTED" ? [] : steps.filter(({ state }) => state === "next")
   return (
     <View>
       {past.map(({ id, name, type, role, actor, note, images = [], createdAt }, index) => {
-        const isLate = type === "ESCALATED"
-        const color = isLate || !role ? colors.danger : tones[role].base
+        const isLate = type === "ESCALATED" || type === "ALERTED"
+        const color = isLate ? colors.danger : type === "HELD" ? colors.warn : role ? tones[role].base : colors.muted
         const who = [actor?.username, role && !isLate && t(`role.${role}`)].filter(Boolean).join(", ")
-        const Icon = isLate ? TriangleAlert : Check
+        const Icon = type ? (MARKS[type] ?? Check) : Check
         const isLast = index === past.length - 1 && !ahead.length
         return (
           <View key={id} style={styles.stop}>
@@ -37,7 +37,7 @@ export const Trail = ({ report, onPhoto }: { report: Report; onPhoto: (images: s
             <View style={[styles.text, !isLast && styles.gap]}>
               <View style={styles.names}>
                 <Text look="strong" style={styles.grow}>
-                  {t(name)}
+                  {name}
                 </Text>
                 {createdAt && (
                   <Text look="small" color={colors.muted}>

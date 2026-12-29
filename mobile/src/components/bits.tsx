@@ -66,14 +66,15 @@ export const RoleTag = ({ role }: { role: Role }) => {
   )
 }
 
-export const StatusTag = ({ status, small }: { status: Status; small?: boolean }) => {
+export const StatusTag = ({ status, small, isHeld }: { status: Status; small?: boolean; isHeld?: boolean }) => {
   const { t } = useText()
   const isHollow = status === "NEEDS_MORE_INFO"
+  const color = isHeld ? colors.warn : statusColors[status]
   return (
     <View style={styles.tag}>
-      <View style={[styles.dot, isHollow ? { borderWidth: 2.5, borderColor: statusColors[status] } : { backgroundColor: statusColors[status] }]} />
+      <View style={[styles.dot, isHollow ? { borderWidth: 2.5, borderColor: color } : { backgroundColor: color }]} />
       <Text look={small ? "small" : "label"} color={small ? colors.muted : colors.ink} numberOfLines={1}>
-        {t(`status.${status}`)}
+        {t(isHeld ? "status.HELD" : `status.${status}`)}
       </Text>
     </View>
   )

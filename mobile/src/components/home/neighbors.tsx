@@ -37,7 +37,7 @@ const Neighbor = ({ report }: { report: Report }) => {
           {report.title}
         </Text>
         <View style={styles.facts}>
-          <StatusTag status={report.status} small />
+          <StatusTag status={report.status} small isHeld={Boolean(report.hold)} />
           <Text look="small" color={colors.muted}>
             {report.distance === undefined ? ago(report.createdAt) : distance(report.distance)}
           </Text>

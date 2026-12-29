@@ -15,7 +15,7 @@ export const usePushTaps = () => {
     const request = response?.notification.request
     if (!isReady || !userId || !request || handled.current === request.identifier) return
     handled.current = request.identifier
-    const { noticeId, ...metadata } = (request.content.data ?? {}) as { noticeId?: string; reportId?: string; userId?: string }
+    const { noticeId, ...metadata } = (request.content.data ?? {}) as { noticeId?: string; reportId?: string; userId?: string; planId?: string }
     if (noticeId) api(`/notifications/${noticeId}/read`, { method: "POST" }).catch(() => {})
     const link = noticeLink(metadata)
     if (link) router.push(link)

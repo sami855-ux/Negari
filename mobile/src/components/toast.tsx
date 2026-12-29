@@ -8,10 +8,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { scheduleOnRN } from "react-native-worklets"
 import { useTone } from "@/lib/session"
 import { colors, float } from "@/lib/theme"
+import { Button } from "./button"
 import { Text } from "./text"
 
 type Kind = "success" | "error" | "info"
-type Extra = { hint?: string; onPress?: () => void }
+type Extra = { hint?: string; onPress?: () => void; action?: { name: string; onPress: () => void } }
 type Item = Extra & { id: number; kind: Kind; text: string }
 
 let current: Item | null = null
@@ -36,7 +37,7 @@ const Message = ({ item }: { item: Item }) => {
   const drag = useSharedValue(0)
   useEffect(() => {
     if (item.kind !== "info") notificationAsync(item.kind === "success" ? NotificationFeedbackType.Success : NotificationFeedbackType.Error).catch(() => {})
-    const timer = setTimeout(() => current?.id === item.id && hide(), item.kind === "error" || item.hint ? 5500 : 3200)
+    const timer = setTimeout(() => current?.id === item.id && hide(), item.action ? 7000 : item.kind === "error" || item.hint ? 5500 : 3200)
     return () => clearTimeout(timer)
   }, [item])
 
@@ -73,6 +74,18 @@ const Message = ({ item }: { item: Item }) => {
                 </Text>
               )}
             </View>
+            {item.action && (
+              <Button
+                small
+                look="plain"
+                onPress={() => {
+                  hide()
+                  item.action?.onPress()
+                }}
+              >
+                {item.action.name}
+              </Button>
+            )}
           </Pressable>
         </Animated.View>
       </Animated.View>

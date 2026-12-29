@@ -1,4 +1,4 @@
-import { useIsFocused } from "expo-router"
+import { useIsFocused, useLocalSearchParams } from "expo-router"
 import { LocateFixed } from "@/components/icons"
 import { useEffect, useMemo, useState } from "react"
 import { StyleSheet, View } from "react-native"
@@ -7,16 +7,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useDock } from "@/components/dock"
 import { IconButton } from "@/components/button"
 import { Chips } from "@/components/chips"
-import { type Focus, Map, pointOf } from "@/components/map"
+import { type Focus, Map, areaOf, pointOf } from "@/components/map"
+import { PlanCard } from "@/components/plan"
 import { ReportRow } from "@/components/report-row"
 import { OfflineBar } from "@/components/screen"
 import { Text } from "@/components/text"
-import { useList } from "@/lib/hooks"
+import { useGet, useList } from "@/lib/hooks"
 import { type Key, useText } from "@/lib/i18n"
 import { lastSpot } from "@/lib/location"
 import { useMe } from "@/lib/session"
 import { colors, float } from "@/lib/theme"
-import type { Report, Spot, Status } from "@/lib/types"
+import type { Plan, Report, Spot, Status } from "@/lib/types"
 import { useLocate } from "@/lib/use-locate"
 
 const FILTERS: Record<string, { name: Key; statuses?: Status[] }> = {
@@ -26,6 +27,9 @@ const FILTERS: Record<string, { name: Key; statuses?: Status[] }> = {
   progress: { name: "status.IN_PROGRESS", statuses: ["IN_PROGRESS"] },
   fixed: { name: "status.RESOLVED", statuses: ["RESOLVED"] },
 }
+
+/** Shows the whole circle on a phone, whatever its size. */
+const zoomFor = (radius: number) => Math.max(11, Math.min(16, Math.round(16 - Math.log2(radius / 200))))
 
 export default function MapPage() {
   const { t } = useText()
@@ -41,6 +45,9 @@ export default function MapPage() {
     setHere(spot)
     setFocus({ ...spot, zoom: 16, animate: true })
   })
+  const { plan: asked, at } = useLocalSearchParams<{ plan?: string; at?: string }>()
+  const [openedAt, setOpenedAt] = useState<string>()
+  const { data: plans } = useGet<Plan[]>("/public/plans")
   const mine = useList<Report>("/reports?pageSize=100")
   const feed = useList<Report>(role === "CITIZEN" ? "/reports/feed?pageSize=100" : null)
 
@@ -48,16 +55,24 @@ export default function MapPage() {
     if (isFocused) lastSpot().then(setHere)
   }, [isFocused])
 
+  const wanted = plans?.find(({ id }) => id === asked)
+  if (wanted && at !== openedAt) {
+    setOpenedAt(at)
+    setChosen(wanted.id)
+    setFocus({ latitude: wanted.latitude, longitude: wanted.longitude, zoom: zoomFor(wanted.radius), animate: true })
+  }
+
   const reports = useMemo(() => {
     const byId = new globalThis.Map([...(feed.data?.data ?? []), ...(mine.data?.data ?? [])].map((report) => [report.id, report]))
     return [...byId.values()].filter(({ status }) => status !== "REJECTED")
   }, [feed.data, mine.data])
   const shown = reports.filter(({ status }) => FILTERS[filter].statuses?.includes(status) ?? true)
   const picked = shown.find(({ id }) => id === chosen)
+  const plan = plans?.find(({ id }) => id === chosen)
 
   return (
     <View style={styles.page}>
-      <Map points={shown.map(pointOf)} chosen={chosen} onChoose={setChosen} me={here} focus={focus} />
+      <Map points={shown.map(pointOf)} areas={plans?.map(areaOf)} chosen={chosen} onChoose={setChosen} me={here} focus={focus} />
       <View style={[styles.top, { paddingTop: top + 10 }]} pointerEvents="box-none">
         <OfflineBar />
         <Chips
@@ -85,6 +100,11 @@ export default function MapPage() {
             <ReportRow report={picked} />
           </Animated.View>
         )}
+        {plan && (
+          <Animated.View key={plan.id} entering={FadeInDown.duration(180)} exiting={FadeOutDown.duration(120)} style={styles.plan}>
+            <PlanCard plan={plan} isFull />
+          </Animated.View>
+        )}
       </View>
     </View>
   )
@@ -97,5 +117,6 @@ const styles = StyleSheet.create({
   bottom: { position: "absolute", left: 16, right: 16, gap: 12, maxWidth: 560 },
   locate: { alignSelf: "flex-end" },
   button: { width: 52, height: 52, borderRadius: 26 },
+  plan: { borderRadius: 32, backgroundColor: colors.white, boxShadow: float },
   picked: { paddingHorizontal: 14, borderRadius: 32, backgroundColor: colors.white, boxShadow: float },
 })

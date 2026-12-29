@@ -33,10 +33,10 @@ test("problems are explained in the reader's language", () => {
 })
 
 test("problems with a field are explained in the reader's language too", () => {
-  const typo = { code: "INVALID_INPUT", message: "Enter a valid email address", fields: { email: "Enter a valid email address" } }
+  const typo = { code: "INVALID_INPUT", message: "Enter a valid email address", fields: { contact: "Enter a valid email address" } }
   const wrong = { code: "BAD_PASSWORD", fields: { currentPassword: "Not right" } }
   setLocale("am")
-  assert.deepEqual(explainFields(typo), { email: am["field.email"] })
+  assert.deepEqual(explainFields(typo), { contact: am["field.contact"] })
   assert.deepEqual(explainFields(wrong), { currentPassword: am["error.BAD_PASSWORD"] })
   assert.deepEqual(explainFields(null), {})
   setLocale("en")

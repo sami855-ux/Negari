@@ -10,6 +10,8 @@ export const colors = {
   white: "#ffffff",
   danger: "#b4232c",
   dangerSoft: "#fdeeee",
+  warn: "#8a5a00",
+  warnSoft: "#fdf3dc",
   star: "#e0a100",
 }
 

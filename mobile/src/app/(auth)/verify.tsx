@@ -2,20 +2,20 @@ import { useLocalSearchParams } from "expo-router"
 import { useEffect, useState } from "react"
 import { View } from "react-native"
 import { Button } from "@/components/button"
-import { Field } from "@/components/field"
+import { CodeField, isPhone } from "@/components/contact"
 import { Screen } from "@/components/screen"
 import { Text } from "@/components/text"
 import { useSend } from "@/lib/hooks"
 import { explain, useText } from "@/lib/i18n"
 import { useSession } from "@/lib/session"
-import { colors, fonts } from "@/lib/theme"
+import { colors } from "@/lib/theme"
 import type { Me } from "@/lib/types"
 
 const WAIT = 45
 
 export default function Verify() {
   const { t } = useText()
-  const { email } = useLocalSearchParams<{ email: string }>()
+  const { contact } = useLocalSearchParams<{ contact: string }>()
   const { signIn } = useSession()
   const [code, setCode] = useState("")
   const [wait, setWait] = useState(WAIT)
@@ -28,30 +28,15 @@ export default function Verify() {
     return () => clearTimeout(timer)
   }, [wait])
 
-  const check = (value: string) => verify.send({ path: "/auth/verify", body: { email, code: value } })
-  const write = (value: string) => {
-    const digits = value.replace(/\D/g, "").slice(0, 6)
-    setCode(digits)
-    if (digits.length === 6 && digits !== code) check(digits)
-  }
+  const check = (value: string) => verify.send({ path: "/auth/verify", body: { contact, code: value } })
 
   return (
     <Screen>
       <View style={{ gap: 6 }}>
-        <Text look="title">{t("auth.checkEmail")}</Text>
-        <Text color={colors.muted}>{t("auth.codeSent", { email })}</Text>
+        <Text look="title">{t(isPhone(contact) ? "auth.checkMessages" : "auth.checkEmail")}</Text>
+        <Text color={colors.muted}>{t("auth.codeSent", { contact })}</Text>
       </View>
-      <Field
-        label={t("auth.code")}
-        value={code}
-        onChangeText={write}
-        autoFocus
-        keyboardType="number-pad"
-        autoComplete="one-time-code"
-        textContentType="oneTimeCode"
-        error={verify.error && code.length === 6 ? explain(verify.error) : undefined}
-        style={{ fontFamily: fonts.semibold, fontSize: 26, letterSpacing: 10, textAlign: "center", minHeight: 62 }}
-      />
+      <CodeField value={code} onChange={setCode} onFull={check} error={verify.error && code.length === 6 ? explain(verify.error) : undefined} />
       <Button onPress={() => check(code)} busy={verify.isPending} disabled={code.length < 6}>
         {t("auth.confirm")}
       </Button>
@@ -60,7 +45,7 @@ export default function Verify() {
         small
         disabled={wait > 0}
         busy={resend.isPending}
-        onPress={() => resend.send({ path: "/auth/verify/resend", body: { email } })}
+        onPress={() => resend.send({ path: "/auth/verify/resend", body: { contact } })}
         style={{ alignSelf: "center" }}
       >
         {wait > 0 ? t("auth.resendIn", { n: wait }) : t("auth.resend")}

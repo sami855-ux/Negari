@@ -37,7 +37,7 @@ const Round = ({ color }: { color: string }) => {
 }
 
 /** The report is on its way, or safe on the phone until there is a connection. */
-export const Sent = ({ report }: { report: Report | null }) => {
+export const Sent = ({ report, isUrgent }: { report: Report | null; isUrgent?: boolean }) => {
   const { t } = useText()
   const { top, bottom } = useSafeAreaInsets()
   const tone = tones.CITIZEN
@@ -55,7 +55,7 @@ export const Sent = ({ report }: { report: Report | null }) => {
           <Text look="display" accessibilityRole="header">
             {t(report ? "report.sentTitle" : "report.keptTitle")}
           </Text>
-          <Text color={colors.muted}>{t(report ? "report.sentHint" : "report.keptHint")}</Text>
+          <Text color={colors.muted}>{t(report ? (isUrgent ? "report.sentUrgent" : "report.sentHint") : "report.keptHint")}</Text>
         </View>
         {report && (
           <View style={styles.way}>

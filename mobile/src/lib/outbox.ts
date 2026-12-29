@@ -3,12 +3,12 @@ import { randomUUID } from "expo-crypto"
 import { useSyncExternalStore } from "react"
 import { ApiError, request } from "./api"
 import { appendKept, dropFiles, keepFiles } from "./files"
-import type { Action, Photo } from "./types"
+import type { Photo, Step } from "./types"
 
 export type Parcel = {
   id: string
   path: string
-  step: "report" | Action
+  step: "report" | Step
   title: string
   reportId?: string
   values: Record<string, string>

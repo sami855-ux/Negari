@@ -79,6 +79,10 @@ const Pages = () => {
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="outbox" />
         <Stack.Screen name="account" />
+        <Stack.Screen name="contact" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="away" />
+        <Stack.Screen name="planned" />
+        <Stack.Screen name="trouble-spots" />
         <Stack.Screen name="help" />
       </Stack.Protected>
     </Stack>
@@ -95,7 +99,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
-        <PersistQueryClientProvider client={client} persistOptions={{ persister, maxAge: WEEK, buster: "3" }}>
+        <PersistQueryClientProvider client={client} persistOptions={{ persister, maxAge: WEEK, buster: "4" }}>
           <SessionProvider>
             <LiveProvider>
               <StatusBar style="dark" />

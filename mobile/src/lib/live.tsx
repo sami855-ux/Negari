@@ -14,8 +14,11 @@ import type { Notice } from "./types"
 const SocketContext = createContext<Socket | null>(null)
 export const useSocket = () => use(SocketContext)
 
-export const noticeLink = ({ reportId, userId }: Notice["metadata"]): Href | null =>
-  reportId ? { pathname: "/report/[id]", params: { id: reportId } } : userId ? { pathname: "/chat/[id]", params: { id: userId } } : null
+export const noticeLink = ({ reportId, userId, planId }: Notice["metadata"]): Href | null => {
+  if (reportId) return { pathname: "/report/[id]", params: { id: reportId } }
+  if (planId) return { pathname: "/planned", params: { id: planId } }
+  return userId ? { pathname: "/chat/[id]", params: { id: userId } } : null
+}
 
 export const LiveProvider = ({ children }: { children: ReactNode }) => {
   const { me } = useSession()
@@ -31,7 +34,7 @@ export const LiveProvider = ({ children }: { children: ReactNode }) => {
     const { reportId, userId: from } = notice.metadata
     const isOpen = openId && pathname.includes(openId) && (openId === reportId || openId === from)
     const link = noticeLink(notice.metadata)
-    if (!isOpen) toast.info(notice.title, { hint: notice.message, onPress: link ? () => router.push(link) : undefined })
+    if (!isOpen) toast[notice.type === "DANGER" ? "error" : "info"](notice.title, { hint: notice.message, onPress: link ? () => router.push(link) : undefined })
   })
   const catchUp = useEffectEvent(() => refresh("/"))
 
@@ -64,6 +67,7 @@ export const LiveProvider = ({ children }: { children: ReactNode }) => {
     })
     live.on("notification", announce)
     live.on("report", () => refresh("/reports"))
+    live.on("alert", () => refresh("/reports"))
     live.on("comment", ({ reportId }) => refresh(`/reports/${reportId}`))
     for (const event of ["message", "message:read", "message:deleted", "presence"]) live.on(event, () => refresh("/messages"))
     const watcher = AppState.addEventListener("change", (state) => {

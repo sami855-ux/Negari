@@ -103,3 +103,13 @@ test("what waits belongs to the person who made it and survives a restart", asyn
   assert.equal(sent.length, 2)
   assert.equal(waiting().length, 0)
 })
+
+test("a cost waits like every other step and leaves out what is empty", async () => {
+  answers = [offline]
+  const values = { kind: "MATERIAL", name: "Cold asphalt", quantity: 12, unit: "", unitPrice: 1250.5 }
+  assert.equal(await post({ path: "/reports/a/costs", step: "cost", title: "Pothole", reportId: "a", values, photos: [] }), null)
+  assert.deepEqual(waiting()[0].values, { kind: "MATERIAL", name: "Cold asphalt", quantity: "12", unitPrice: "1250.5" })
+  await flush()
+  assert.deepEqual(sent.map(({ path }) => path), ["/reports/a/costs", "/reports/a/costs"])
+  assert.equal(waiting().length, 0)
+})

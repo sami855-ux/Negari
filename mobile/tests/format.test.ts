@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { afterEach, test } from "node:test"
 import { toEthiopian } from "../src/lib/ethiopian"
-import { ago, categoryName, date, dateTime, distance, place, trailSteps } from "../src/lib/format"
+import { ago, amountOf, categoryName, date, dateTime, dayParts, distance, eventTitle, metersBetween, money, place, span, trailSteps } from "../src/lib/format"
 import { setLocale } from "../src/lib/i18n"
 import type { Report } from "../src/lib/types"
 
@@ -64,4 +64,37 @@ test("built in categories are translated, added ones keep their name", () => {
   setLocale("am")
   assert.equal(categoryName({ name: "Roads" }), "መንገዶች")
   assert.equal(categoryName({ name: "Bus stops" }), "Bus stops")
+})
+
+test("money is grouped and read back the way people write it", () => {
+  assert.equal(money(0), "0 birr")
+  assert.equal(money(1250.5), "1,250.50 birr")
+  assert.equal(money(44_870), "44,870 birr")
+  assert.equal(money(1_234_567.891), "1,234,567.89 birr")
+  assert.equal(amountOf("1,250.50"), 1250.5)
+  assert.equal(amountOf(" 1 250 "), 1250)
+  for (const text of ["", " ", "-3", "12 bags", "1.2.3"]) assert.equal(amountOf(text), null)
+})
+
+test("planned work says its day once when it starts and ends on it", () => {
+  const start = new Date(2026, 11, 31, 8).toISOString()
+  assert.equal(span(start, new Date(2026, 11, 31, 17).toISOString()), "Thu, 31 Dec, 08:00 to 17:00")
+  assert.equal(span(start, new Date(2027, 0, 2, 18, 30).toISOString()), "Thu, 31 Dec, 08:00 to Sat, 2 Jan, 18:30")
+  assert.deepEqual(dayParts(start), { month: "Dec", day: "31" })
+  setLocale("am")
+  assert.deepEqual(dayParts(start), { month: "ታኅሣሥ", day: "22" })
+})
+
+test("the distance to a place matches the map", () => {
+  const mall = { latitude: 8.9969, longitude: 38.7893 }
+  assert.equal(metersBetween(mall, mall), 0)
+  assert.ok(Math.abs(metersBetween(mall, { ...mall, latitude: 9.0069 }) - 1112) < 3)
+  assert.ok(Math.abs(metersBetween(mall, { ...mall, longitude: 38.7993 }) - 1098) < 3)
+})
+
+test("the history names who or what a step was about", () => {
+  assert.equal(eventTitle({ type: "SENT_TO_PARTNER", label: "Water utility" }), "Sent to Water utility")
+  assert.equal(eventTitle({ type: "HELD", label: "PARTS" }), "On hold: Waiting for parts")
+  assert.equal(eventTitle({ type: "HELD", label: null }), "On hold")
+  assert.equal(eventTitle({ type: "RESUMED", label: null }), "Work goes on")
 })

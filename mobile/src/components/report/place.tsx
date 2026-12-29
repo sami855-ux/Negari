@@ -3,12 +3,12 @@ import { useEffect, useEffectEvent, useState } from "react"
 import { ActivityIndicator, Modal, StyleSheet, View } from "react-native"
 import { KeyboardProvider } from "react-native-keyboard-controller"
 import type { Draft } from "@/lib/draft"
-import { useDebounced } from "@/lib/hooks"
+import { useDebounced, useSend } from "@/lib/hooks"
 import { useText } from "@/lib/i18n"
 import { describe } from "@/lib/location"
 import { useTone } from "@/lib/session"
 import { colors, float } from "@/lib/theme"
-import type { Spot } from "@/lib/types"
+import type { Report, Spot } from "@/lib/types"
 import { useLocate } from "@/lib/use-locate"
 import { Button } from "../button"
 import { Field } from "../field"
@@ -18,12 +18,15 @@ import { Footer, Header } from "../screen"
 import { Text } from "../text"
 
 type Props = { draft: Draft; set: (values: Partial<Draft>) => void }
+type Marked = Pick<Draft, "spot" | "address">
+type MapProps = { draft: Marked; set: (values: Partial<Marked>) => void; onClose: () => void; onUse?: () => void; isBusy?: boolean }
 
 /** The whole screen for the map, because a pin needs room. */
-const PlaceMap = ({ draft, set, onClose }: Props & { onClose: () => void }) => {
+const PlaceMap = ({ draft, set, onClose, onUse = onClose, isBusy }: MapProps) => {
   const { t } = useText()
   const [focus, setFocus] = useState<Focus | null>(draft.spot && { ...draft.spot, zoom: 17 })
-  const { locate, isFinding } = useLocate((spot) => {
+  const { locate, isFinding } = useLocate(({ latitude, longitude }) => {
+    const spot = { latitude, longitude }
     set({ spot })
     setFocus({ ...spot, zoom: 17, animate: true })
   })
@@ -43,11 +46,32 @@ const PlaceMap = ({ draft, set, onClose }: Props & { onClose: () => void }) => {
       </View>
       <Footer>
         <Field label={t("report.address")} placeholder={t("report.addressHint")} value={draft.address} onChangeText={(address) => set({ address })} maxLength={200} />
-        <Button disabled={!draft.spot} onPress={onClose}>
+        <Button disabled={!draft.spot} busy={isBusy} onPress={onUse}>
           {t("report.usePlace")}
         </Button>
       </Footer>
     </View>
+  )
+}
+
+/** An SMS often names only a street. Staff can mark the place once they know it. */
+export const ExactPlace = ({ report, open, onClose }: { report: Report; open: boolean; onClose: () => void }) => {
+  const { t } = useText()
+  const { latitude, longitude, address } = report.location
+  const [marked, setMarked] = useState<Marked>({ spot: { latitude, longitude }, address: address ?? "" })
+  const { send, isPending } = useSend({ done: t("detail.placeSaved"), onDone: onClose, refresh: ["/reports"] })
+  return (
+    <Modal visible={open} animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <KeyboardProvider>
+        <PlaceMap
+          draft={marked}
+          set={(values) => setMarked((now) => ({ ...now, ...values }))}
+          onClose={onClose}
+          isBusy={isPending}
+          onUse={() => send({ path: `/reports/${report.id}`, method: "PATCH", body: { ...marked.spot, address: marked.address.trim() || null } })}
+        />
+      </KeyboardProvider>
+    </Modal>
   )
 }
 

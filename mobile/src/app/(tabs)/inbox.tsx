@@ -1,5 +1,5 @@
 import { router } from "expo-router"
-import { Bell, CheckCheck, CircleCheck, ClipboardList, Inbox, type LucideIcon, MessageCircle, MessageCirclePlus, MessagesSquare, Megaphone, RotateCcw, Star, TriangleAlert, UserRoundCheck } from "@/components/icons"
+import { Bell, CalendarDays, CheckCheck, CircleCheck, ClipboardList, Inbox, type LucideIcon, MessageCircle, MessageCirclePlus, MessagesSquare, Megaphone, RotateCcw, Siren, Star, TriangleAlert, UserRoundCheck } from "@/components/icons"
 import { type ReactElement, useState } from "react"
 import { FlatList, StyleSheet, View } from "react-native"
 import { Avatar, Badge, Empty, Failed, Loading } from "@/components/bits"
@@ -28,6 +28,8 @@ const ICONS: Record<string, LucideIcon> = {
   MESSAGE: MessageCircle,
   OVERDUE: TriangleAlert,
   SYSTEM_ALERT: Megaphone,
+  DANGER: Siren,
+  PLANNED_WORK: CalendarDays,
 }
 
 const NoticeRow = ({ notice }: { notice: Notice }) => {

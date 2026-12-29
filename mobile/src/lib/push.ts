@@ -10,6 +10,7 @@ import {
 } from "expo-notifications"
 import { Platform } from "react-native"
 import { api } from "./api"
+import { t } from "./i18n"
 
 const isPhone = Platform.OS !== "web" && Device.isDevice
 let registered: string | null = null
@@ -19,15 +20,17 @@ setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 })
 
-const openChannel = async () => {
-  if (Platform.OS === "android") await setNotificationChannelAsync("default", { name: "Negari", importance: AndroidImportance.HIGH })
+const openChannels = async () => {
+  if (Platform.OS !== "android") return
+  await setNotificationChannelAsync("default", { name: "Negari", importance: AndroidImportance.HIGH })
+  await setNotificationChannelAsync("alerts", { name: t("report.urgent"), importance: AndroidImportance.MAX, vibrationPattern: [0, 400, 200, 400, 200, 400], bypassDnd: true })
 }
 
 export const pushStatus = async () => (isPhone ? (await getPermissionsAsync()).status : "unavailable")
 
 export const registerPush = async () => {
   if (!isPhone) return
-  await openChannel()
+  await openChannels()
   if ((await getPermissionsAsync()).status !== "granted") return
   try {
     const { data: token } = await getExpoPushTokenAsync({ projectId: Constants.expoConfig?.extra?.eas?.projectId })
@@ -40,7 +43,7 @@ export const registerPush = async () => {
 }
 
 export const askForPush = async () => {
-  await openChannel()
+  await openChannels()
   const { status } = await requestPermissionsAsync()
   if (status === "granted") await registerPush()
   return status === "granted"

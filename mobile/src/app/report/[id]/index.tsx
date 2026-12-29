@@ -1,6 +1,31 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { StatusBar } from "expo-status-bar"
-import { ArrowLeft, ChevronRight, CloudUpload, Ellipsis, EyeOff, MessageSquare, Navigation, Play, Share2, ThumbsUp, Trash2 } from "@/components/icons"
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Ban,
+  Camera,
+  Check,
+  ChevronRight,
+  CloudUpload,
+  Combine,
+  Ellipsis,
+  EyeOff,
+  HardHat,
+  type LucideIcon,
+  MapPin,
+  MessageSquare,
+  Navigation,
+  Pause,
+  Play,
+  RotateCcw,
+  Share2,
+  Smartphone,
+  ThumbsUp,
+  Trash2,
+  Undo2,
+  UsersRound,
+} from "@/components/icons"
 import { createElement, useState } from "react"
 import { Linking, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
@@ -11,10 +36,13 @@ import { StillMap } from "@/components/map"
 import { PhotoViewer, type Viewing } from "@/components/photos"
 import { Press } from "@/components/press"
 import { Hero, SHEET, heroHeight } from "@/components/report/hero"
+import { Costs } from "@/components/report/costs"
 import { Now } from "@/components/report/now"
 import { People } from "@/components/report/people"
+import { ExactPlace } from "@/components/report/place"
 import { Result } from "@/components/report/result"
-import { type Step, mainStep, stepName, stepsOf, useStep, useWaiting } from "@/components/report/steps"
+import { Similar } from "@/components/report/similar"
+import { mainStep, stepName, stepsOf, useGo, useWaiting } from "@/components/report/steps"
 import { Footer, OfflineBar, Screen, goBack } from "@/components/screen"
 import { Confirm, Sheet, SheetItem } from "@/components/sheet"
 import { Text } from "@/components/text"
@@ -28,22 +56,32 @@ import { openDirections, shareReport } from "@/lib/links"
 import { useReport } from "@/lib/reports"
 import { useMe, useTone } from "@/lib/session"
 import { colors, float, pinFill } from "@/lib/theme"
-import type { Report } from "@/lib/types"
+import type { Report, Step } from "@/lib/types"
+
+const ICONS: Partial<Record<Step, LucideIcon>> = {
+  verify: BadgeCheck,
+  resume: Play,
+  start: Play,
+  resolve: Check,
+  assign: HardHat,
+  progress: Camera,
+  hold: Pause,
+  "request-info": MessageSquare,
+  reassign: UsersRound,
+  "hand-back": Undo2,
+  reopen: RotateCcw,
+  reject: Ban,
+}
 
 const Steps = ({ report }: { report: Report }) => {
   const { t } = useText()
   const me = useMe()
-  const { take, isBusy } = useStep(report)
+  const { go, isBusy } = useGo(report)
   const [isOpen, setIsOpen] = useState(false)
   const steps = stepsOf(report)
   const main = mainStep(report, me)
-  const lead = main ?? (steps.includes("assign") ? "assign" : steps[0])
+  const lead = main ?? (["resume", "assign"] as const).find((step) => steps.includes(step)) ?? steps[0]
   const others = steps.filter((step) => step !== lead)
-  const go = (step: Step) => {
-    setIsOpen(false)
-    if (step === "start") take("start")
-    else router.push({ pathname: "/report/[id]/[action]", params: { id: report.id, action: step } })
-  }
   return (
     <>
       <View style={styles.actions}>
@@ -52,7 +90,7 @@ const Steps = ({ report }: { report: Report }) => {
             {t(stepName(others[0], report))}
           </Button>
         )}
-        <Button look={main ? "primary" : "plain"} busy={isBusy} onPress={() => go(lead)} style={styles.action}>
+        <Button look={lead === "answer-alert" ? "danger" : main ? "primary" : "plain"} busy={isBusy} onPress={() => go(lead)} style={styles.action}>
           {t(stepName(lead, report))}
         </Button>
         {others.length > 1 && <IconButton look="fill" icon={Ellipsis} label={t("more")} onPress={() => setIsOpen(true)} style={styles.more} />}
@@ -60,7 +98,15 @@ const Steps = ({ report }: { report: Report }) => {
       <Sheet open={isOpen} onClose={() => setIsOpen(false)}>
         <View>
           {others.map((step) => (
-            <SheetItem key={step} onPress={() => go(step)} danger={step === "reject"}>
+            <SheetItem
+              key={step}
+              icon={ICONS[step]}
+              danger={step === "reject"}
+              onPress={() => {
+                setIsOpen(false)
+                go(step)
+              }}
+            >
               {t(stepName(step, report))}
             </SheetItem>
           ))}
@@ -133,6 +179,22 @@ const Where = ({ report }: { report: Report }) => {
   )
 }
 
+/** How the report came in, when that says something about it. */
+const Origin = ({ report }: { report: Report }) => {
+  const { t, tn } = useText()
+  const { channel, joinedCount = 0, isApproximate } = report
+  const facts: [LucideIcon, string][] = []
+  if (joinedCount > 0) facts.push([Combine, tn("detail.joinedCount", joinedCount)])
+  if (channel && channel !== "APP") facts.push([Smartphone, t(`detail.channel.${channel}`)])
+  if (isApproximate) facts.push([MapPin, t("detail.approximate")])
+  return facts.map(([Icon, text]) => (
+    <View key={text} style={styles.fact}>
+      <Icon size={17} color={colors.ink} strokeWidth={2} />
+      <Text look="label">{text}</Text>
+    </View>
+  ))
+}
+
 const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean; onRefresh: () => void } }) => {
   const { t, tn } = useText()
   const tone = useTone()
@@ -141,10 +203,14 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
   const { top, bottom } = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const [viewing, setViewing] = useState<Viewing>(null)
-  const [menu, setMenu] = useState<"open" | "remove" | null>(null)
+  const [menu, setMenu] = useState<"open" | "remove" | "place" | null>(null)
   const [isPast, setIsPast] = useState(false)
   const { actions = [], images, video, category } = report
   const canRemove = actions.includes("delete") || actions.includes("withdraw")
+  const canPlace = report.isApproximate && actions.includes("edit")
+  const canSeparate = actions.includes("separate")
+  const hasMenu = canRemove || canPlace || canSeparate
+  const separate = useSend({ done: t("do.separate.done"), refresh: ["/reports"] })
   const footer = isWaiting ? "waiting" : stepsOf(report).length ? "steps" : actions.includes("support") ? "support" : null
   const words = beyondTitle(report)
   const end = heroHeight(report, width, height) - SHEET - top - 60
@@ -166,7 +232,7 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
               {report.title}
             </Text>
             <View style={styles.facts}>
-              <StatusTag status={report.status} />
+              <StatusTag status={report.status} isHeld={Boolean(report.hold)} />
               <SeverityTag severity={report.severity} />
               <Text look="small" color={colors.muted}>
                 {report.code}
@@ -192,6 +258,7 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
                   <Text look="label">{tn("detail.neighbors", report.supportCount)}</Text>
                 </View>
               )}
+              <Origin report={report} />
               {report.isAnonymous && report.isMine && (
                 <View style={styles.fact}>
                   <EyeOff size={17} color={colors.ink} strokeWidth={2} />
@@ -210,6 +277,8 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
           </View>
 
           <Where report={report} />
+          <Similar report={report} />
+          <Costs report={report} />
 
           <Section title={t("detail.history")} style={styles.group}>
             <Trail report={report} onPhoto={(photos, index) => setViewing({ images: photos, index })} />
@@ -232,7 +301,7 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
       </ScrollView>
 
       {isPast && (
-        <Animated.View entering={FadeIn.duration(120)} exiting={FadeOut.duration(120)} style={[styles.bar, { height: top + 60, paddingTop: top, paddingRight: canRemove ? 130 : 78 }]}>
+        <Animated.View entering={FadeIn.duration(120)} exiting={FadeOut.duration(120)} style={[styles.bar, { height: top + 60, paddingTop: top, paddingRight: hasMenu ? 130 : 78 }]}>
           <Text look="strong" numberOfLines={1}>
             {report.title}
           </Text>
@@ -242,7 +311,7 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
         <IconButton look={isPast ? "fill" : "float"} icon={ArrowLeft} label={t("back")} onPress={goBack} />
         <Icons>
           <IconButton look={isPast ? "fill" : "float"} icon={Share2} label={t("detail.share")} size={19} onPress={() => shareReport(report, config?.webUrl)} />
-          {canRemove && <IconButton look={isPast ? "fill" : "float"} icon={Ellipsis} label={t("more")} onPress={() => setMenu("open")} />}
+          {hasMenu && <IconButton look={isPast ? "fill" : "float"} icon={Ellipsis} label={t("more")} onPress={() => setMenu("open")} />}
         </Icons>
       </View>
       <View style={[styles.offline, { top: top + 60 }]} pointerEvents="none">
@@ -271,10 +340,29 @@ const Detail = ({ report, pull }: { report: Report; pull: { refreshing: boolean;
 
       <PhotoViewer viewing={viewing} onClose={() => setViewing(null)} />
       <Sheet open={menu === "open"} onClose={() => setMenu(null)}>
-        <SheetItem icon={Trash2} danger onPress={() => setMenu("remove")}>
-          {t(report.isMine ? "detail.withdraw" : "detail.removeReport")}
-        </SheetItem>
+        {canPlace && (
+          <SheetItem icon={MapPin} onPress={() => setMenu("place")}>
+            {t("detail.exact")}
+          </SheetItem>
+        )}
+        {canSeparate && (
+          <SheetItem
+            icon={Undo2}
+            onPress={() => {
+              setMenu(null)
+              separate.send({ path: `/reports/${report.id}/separate` })
+            }}
+          >
+            {t("do.separate")}
+          </SheetItem>
+        )}
+        {canRemove && (
+          <SheetItem icon={Trash2} danger onPress={() => setMenu("remove")}>
+            {t(report.isMine ? "detail.withdraw" : "detail.removeReport")}
+          </SheetItem>
+        )}
       </Sheet>
+      {canPlace && <ExactPlace report={report} open={menu === "place"} onClose={() => setMenu(null)} />}
       <Remove report={report} open={menu === "remove"} onClose={() => setMenu(null)} />
     </View>
   )

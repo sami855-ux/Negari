@@ -2,7 +2,8 @@ import { router } from "expo-router"
 import { type ComponentRef, useRef, useState } from "react"
 import { type TextInput, View } from "react-native"
 import { Button } from "@/components/button"
-import { Field, PasswordField } from "@/components/field"
+import { ContactField } from "@/components/contact"
+import { PasswordField } from "@/components/field"
 import { GoogleButton } from "@/components/google-button"
 import { Screen } from "@/components/screen"
 import { Text } from "@/components/text"
@@ -16,19 +17,19 @@ export default function Login() {
   const { t } = useText()
   const { signIn } = useSession()
   const password = useRef<ComponentRef<typeof TextInput>>(null)
-  const [values, setValues] = useState({ email: "", password: "" })
+  const [values, setValues] = useState({ contact: "", password: "" })
   const [problems, setProblems] = useState<Record<string, string>>({})
   const [isBusy, setIsBusy] = useState(false)
 
   const submit = async () => {
-    const email = values.email.trim()
-    if (!email || !values.password || isBusy) return
+    const contact = values.contact.trim()
+    if (!contact || !values.password || isBusy) return
     setIsBusy(true)
     setProblems({})
     try {
-      await signIn(await api<{ user: Me; token: string }>("/auth/login", { body: { ...values, email } }))
+      await signIn(await api<{ user: Me; token: string }>("/auth/login", { body: { ...values, contact } }))
     } catch (error) {
-      if (error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED") router.push({ pathname: "/verify", params: { email } })
+      if (error instanceof ApiError && error.code === "NOT_VERIFIED") router.push({ pathname: "/verify", params: { contact } })
       else if (error instanceof ApiError && error.status === 401) setProblems({ password: explain(error) })
       else if (error instanceof ApiError && error.status === 422) setProblems(explainFields(error))
       else toast.error(explain(error))
@@ -39,19 +40,13 @@ export default function Login() {
   return (
     <Screen>
       <Text look="title">{t("auth.welcomeBack")}</Text>
-      <Field
-        label={t("auth.email")}
-        value={values.email}
-        onChangeText={(email) => setValues({ ...values, email })}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="username"
+      <ContactField
+        value={values.contact}
+        onChangeText={(contact) => setValues({ ...values, contact })}
         returnKeyType="next"
         submitBehavior="submit"
         onSubmitEditing={() => password.current?.focus()}
-        error={problems.email}
+        error={problems.contact}
       />
       <PasswordField
         ref={password}
@@ -65,7 +60,7 @@ export default function Login() {
         error={problems.password}
       />
       <View style={{ gap: 10 }}>
-        <Button onPress={submit} busy={isBusy} disabled={!values.email || !values.password}>
+        <Button onPress={submit} busy={isBusy} disabled={!values.contact || !values.password}>
           {t("auth.signIn")}
         </Button>
         <GoogleButton />

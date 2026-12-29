@@ -3,12 +3,14 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { StyleSheet, TextInput, View } from "react-native"
 import { Loading } from "@/components/bits"
 import { Button } from "@/components/button"
+import { Emergency } from "@/components/emergency"
 import { Switch } from "@/components/field"
 import type { Start } from "@/components/home/start"
 import { Kinds } from "@/components/kinds"
 import { PhotoPicker } from "@/components/photos"
 import { Nearby } from "@/components/report/nearby"
 import { Place } from "@/components/report/place"
+import { PlannedHere } from "@/components/report/planned-here"
 import { Sent } from "@/components/report/sent"
 import { Header, Screen, type ScrollPage, goBack } from "@/components/screen"
 import { Sheet } from "@/components/sheet"
@@ -78,7 +80,7 @@ export default function NewReport() {
   const [isLeaving, setIsLeaving] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [sent, setSent] = useState<Report | null>()
-  const { locate, isFinding } = useLocate((spot) => set({ spot }))
+  const { locate, isFinding } = useLocate(({ latitude, longitude }) => set({ spot: { latitude, longitude } }))
   const picker = usePicker({ photos: draft?.photos ?? [], onChange: setPhotos, onVideo: (video) => set({ video }) })
 
   // The camera comes first and the place after it, so the phone never asks two questions at once.
@@ -98,7 +100,7 @@ export default function NewReport() {
   const close = () => (isEmpty || sent !== undefined ? goBack() : setIsLeaving(true))
   useBack(close)
 
-  if (sent !== undefined) return <Sent report={sent} />
+  if (sent !== undefined) return <Sent report={sent} isUrgent={draft?.isUrgent} />
   const header = <Header title={t("report.new")} close onBack={close} />
   if (!draft) return <Screen header={header}>{<Loading count={2} />}</Screen>
 
@@ -148,6 +150,7 @@ export default function NewReport() {
         <Words value={draft.text} onChange={(value) => set({ text: value })} start={start} error={hasTried && isShort ? t("report.needText") : undefined} />
         <Place draft={draft} set={set} isFinding={isFinding} locate={() => locate()} />
         {draft.spot && <Nearby spot={draft.spot} />}
+        {draft.spot && <PlannedHere spot={draft.spot} />}
         <View style={styles.kinds}>
           <Text look="heading">{t("report.kind")}</Text>
           <Text color={colors.muted} style={styles.kindHint}>
@@ -157,6 +160,7 @@ export default function NewReport() {
         </View>
         <View>
           <Switch label={t("report.urgent")} hint={t("report.urgentHint")} value={draft.isUrgent} onChange={(isUrgent) => set({ isUrgent })} />
+          {draft.isUrgent && <Emergency />}
           {config?.allowAnonymous !== false && (
             <Switch label={t("report.anonymous")} hint={t("report.anonymousHint")} value={draft.isAnonymous} onChange={(isAnonymous) => set({ isAnonymous })} />
           )}
