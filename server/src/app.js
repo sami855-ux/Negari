@@ -1,80 +1,71 @@
-import { Server as SocketIOServer } from "socket.io"
 import cookieParser from "cookie-parser"
-import passport from "passport"
-import express from "express"
-import dotenv from "dotenv"
-import helmet from "helmet"
 import cors from "cors"
-import http from "http"
-
-// import routes
-import userRoutes from "./routes/user.route.js"
-import authRoutes from "./routes/auth.route.js"
-import regionRoutes from "./routes/region.route.js"
-import ratingRoutes from "./routes/rating.route.js"
-import reportRoutes from "./routes/report.route.js"
-import messageRoutes from "./routes/message.route.js"
-import googleAuthRoutes from "./routes/google.route.js"
-import feedbackRoutes from "./routes/feedback.route.js"
-import categoryRoutes from "./routes/category.route.js"
-import telegramAuthRoutes from "./routes/telegram.route.js"
-import notificationRoutes from "./routes/notification.route.js"
-import systemPolicyRoutes from "./routes/systemPolicy.route.js"
-import conversationRoutes from "./routes/conversation.route.js"
-
-import "./utils/passport.js"
-import job from "./utils/cron.js"
-import { setupSocketIO } from "./socket/socket.js"
-import "./utils/spamChecker.js"
-
-dotenv.config()
-
-// job.start()
+import express from "express"
+import helmet from "helmet"
+import { pinoHttp } from "pino-http"
+import env from "./config/env.js"
+import logger from "./lib/logger.js"
+import prisma from "./lib/prisma.js"
+import { UPLOAD_DIR } from "./lib/storage.js"
+import { errorHandler, unknownRoute } from "./middleware/error-handler.js"
+import { apiLimit } from "./middleware/limits.js"
+import activity from "./modules/activity/activity.routes.js"
+import auth from "./modules/auth/auth.routes.js"
+import bots from "./modules/bots/bots.routes.js"
+import categories from "./modules/categories/categories.routes.js"
+import feedback from "./modules/feedback/feedback.routes.js"
+import me from "./modules/me/me.routes.js"
+import messages from "./modules/messages/messages.routes.js"
+import notifications from "./modules/notifications/notifications.routes.js"
+import partner from "./modules/partner/partner.routes.js"
+import plans from "./modules/plans/plans.routes.js"
+import policies from "./modules/policies/policies.routes.js"
+import publicRoutes from "./modules/public/public.routes.js"
+import regions from "./modules/regions/regions.routes.js"
+import reports from "./modules/reports/reports.routes.js"
+import settings from "./modules/settings/settings.routes.js"
+import shifts from "./modules/shifts/shifts.routes.js"
+import stats from "./modules/stats/stats.routes.js"
+import system from "./modules/system/system.routes.js"
+import teams from "./modules/teams/teams.routes.js"
+import users from "./modules/users/users.routes.js"
 
 const app = express()
-const PORT = process.env.PORT || 5000
 
-// Middlewares
-app.use(express.json())
-app.use(express.urlencoded({ extended: true }))
-app.use(cookieParser())
-app.use(
-  cors({
-    origin: [
-      "http://localhost:3000",
-      "https://nj8wkxm-samiux855-8081.exp.direct",
-      "http://localhost:8081",
-      "https://negari-ten.vercel.app",
-      "exp://127.0.0.1:8081",
-    ],
-    credentials: true,
-  })
-)
-app.use(helmet())
-app.use(passport.initialize())
+app.set("trust proxy", env.TRUST_PROXY)
+app.disable("x-powered-by")
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }))
+app.use(cors({ origin: env.origins, credentials: true }))
+app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url.startsWith("/api/health") } }))
+if (!env.has.cloudinary) app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", index: false }))
 
-const server = http.createServer(app)
-setupSocketIO(server)
-
-// API Routes
-app.use("/api/user", userRoutes)
-app.use("/api/auth", authRoutes)
-app.use("/api", googleAuthRoutes)
-app.use("/api", telegramAuthRoutes)
-app.use("/api/report", reportRoutes)
-app.use("/api/rating", ratingRoutes)
-app.use("/api/feedback", feedbackRoutes)
-app.use("/api/category", categoryRoutes)
-app.use("/api/policy", systemPolicyRoutes)
-app.use("/api/notifications", notificationRoutes)
-app.use("/api/region", regionRoutes)
-app.use("/api/conversations", conversationRoutes)
-app.use("/api/messages", messageRoutes)
-
-app.get("/api/health", (req, res) => {
-  res.status(200).json({ message: "Project backend is running ✅" })
+app.get("/api/health", async (_req, res) => {
+  await prisma.$queryRaw`SELECT 1`
+  res.json({ data: { status: "ok" } })
 })
 
-server.listen(PORT, () => {
-  console.log(`🚀 Project API running on http://localhost:${PORT}`)
-})
+app.use(express.json({ limit: "200kb" }), cookieParser(), apiLimit)
+app.use("/api/auth", auth)
+app.use("/api/me", me)
+app.use("/api/public", publicRoutes)
+app.use("/api/reports", reports)
+app.use("/api/users", users)
+app.use("/api/categories", categories)
+app.use("/api/regions", regions)
+app.use("/api/messages", messages)
+app.use("/api/notifications", notifications)
+app.use("/api/feedback", feedback)
+app.use("/api/policies", policies)
+app.use("/api/activity", activity)
+app.use("/api/stats", stats)
+app.use("/api/settings", settings)
+app.use("/api/system", system)
+app.use("/api/teams", teams)
+app.use("/api/shifts", shifts)
+app.use("/api/plans", plans)
+app.use("/api/partner", partner)
+app.use("/api/bots", bots)
+app.use(unknownRoute)
+app.use(errorHandler)
+
+export default app

@@ -1,9 +1,9 @@
 {
-  "name": "ZenaNet",
+  "name": "negari",
   "private": true,
   "scripts": {
-    "web": "npm --prefix ./web run dev",
-    "mobile": "npm --prefix ./mobile start",
-    "server": "npm --prefix ./server start"
+    "server": "npm --prefix server run dev",
+    "web": "npm --prefix web run dev",
+    "mobile": "npm --prefix mobile start"
   }
 }

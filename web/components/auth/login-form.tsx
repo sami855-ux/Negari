@@ -1,0 +1,63 @@
+"use client"
+
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { type FormEvent, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { PasswordInput } from "@/components/ui/field"
+import { ApiError, api } from "@/lib/api"
+import { loadPage } from "@/lib/navigate"
+import { ContactInput } from "./contact-input"
+import { OtherWays } from "./other-ways"
+import { Heading, Note } from "./parts"
+
+export const LoginForm = ({ note, goal }: { note: string | null; goal: string }) => {
+  const router = useRouter()
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const contact = String(form.get("contact"))
+    setBusy(true)
+    setError("")
+    try {
+      await api("/auth/login", { body: { contact, password: form.get("password") } })
+      loadPage(goal)
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.code === "NOT_VERIFIED") {
+        return router.push(`/verify?to=${encodeURIComponent(contact)}`)
+      }
+      setError((reason as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Heading title="Sign in" />
+      {note && !error && <Note>{note}</Note>}
+      {error && <Note bad>{error}</Note>}
+      <form onSubmit={submit} className="space-y-5">
+        <ContactInput autoFocus />
+        <PasswordInput label="Password" name="password" autoComplete="current-password" required />
+        <p className="text-right text-[15px]">
+          <Link href="/forgot-password" className="font-semibold text-role hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
+        <Button type="submit" size="lg" busy={busy} className="w-full">
+          Sign in
+        </Button>
+      </form>
+      <OtherWays goal={goal} />
+      <p className="mt-9 text-muted">
+        New here?{" "}
+        <Link href="/signup" className="font-semibold text-role hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </>
+  )
+}
