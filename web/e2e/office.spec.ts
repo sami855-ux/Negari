@@ -125,5 +125,5 @@ test("planned work reaches the visitors of the site", async ({ as, page: visitor
   await meron.getByRole("menuitem", { name: "Cancel it" }).click()
   await meron.getByRole("alertdialog").getByRole("button").last().click()
   await expect(meron.getByRole("button", { name: `More for ${title}` })).toHaveCount(0)
-  expect(await plans()).not.toContain(title)
+  await expect.poll(plans).not.toContain(title)
 })
