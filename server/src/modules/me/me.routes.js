@@ -4,7 +4,7 @@ import { z } from "zod"
 import { badRequest } from "../../lib/errors.js"
 import { done, send } from "../../lib/http.js"
 import prisma from "../../lib/prisma.js"
-import { saveImage } from "../../lib/storage.js"
+import { removeFiles, saveImage } from "../../lib/storage.js"
 import { clearSessionCookie, setSessionCookie, signSession } from "../../lib/tokens.js"
 import { requireUser, sessionUser } from "../../middleware/auth.js"
 import { loginLimit } from "../../middleware/limits.js"
@@ -28,7 +28,9 @@ router.patch("/", validate({ body: z.object({ username: username.optional(), loc
 router.post("/avatar", oneImage("avatar"), async (req, res) => {
   if (!req.file) throw badRequest("Choose a photo first")
   const profilePicture = await saveImage(req.file, "avatars", 400)
-  send(res, await presentMe(await update(req.user.id, { profilePicture })))
+  const user = await update(req.user.id, { profilePicture })
+  removeFiles([req.user.profilePicture])
+  send(res, await presentMe(user))
 })
 
 const checkPassword = async (userId, given) => {

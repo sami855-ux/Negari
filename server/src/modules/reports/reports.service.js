@@ -2,6 +2,7 @@ import { conflict, forbidden, notFound } from "../../lib/errors.js"
 import { boundingBox, centerOf, distanceMeters, isInside } from "../../lib/geo.js"
 import logger from "../../lib/logger.js"
 import prisma from "../../lib/prisma.js"
+import { removeFiles } from "../../lib/storage.js"
 import { emitTo } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
 import { notify } from "../../services/notify.js"
@@ -163,7 +164,7 @@ const move = async (id, user, can, action, build) => {
   if (!actionsFor(report, user, can, settings).includes(action)) {
     throw conflict("This step isn't open right now. Refresh to see the latest state.", "STEP_CLOSED")
   }
-  const { data, event, note, images, activity, notices = [] } = await build(report, settings)
+  const { data, event, note, images, also, activity, notices = [] } = await build(report, settings)
   const updated = await prisma.$transaction(async (db) => {
     const { count } = await db.report.updateMany({
       where: { id, status: report.status, assignedToWorkerId: report.assignedToWorkerId },
@@ -171,6 +172,7 @@ const move = async (id, user, can, action, build) => {
     })
     if (!count) throw conflict("Someone else just changed this report. Refresh to see it.", "CHANGED")
     if (event) await addEvent(id, event, user, { note, images }, db)
+    if (also) await also(db)
     return db.report.findUnique({ where: { id }, include: included(user.id) })
   })
   // The log must not name someone who asked to stay anonymous.
@@ -300,20 +302,19 @@ export const resolve = (id, { note }, images, user, can) =>
     ],
   }))
 
-export const confirm = async (id, { rating, comment }, user, can) => {
-  const result = await move(id, user, can, "confirm", (report) => ({
+export const confirm = (id, { rating, comment }, user, can) =>
+  move(id, user, can, "confirm", (report) => ({
     data: { confirmedAt: new Date() },
     event: "CONFIRMED",
     note: comment,
+    also: (db) =>
+      db.feedback.upsert({
+        where: { reportId: id },
+        create: { reportId: id, rating, comment },
+        update: { rating, comment, reply: null, repliedAt: null },
+      }),
     notices: [[[report.assignedToId, report.assignedToWorkerId], { type: "FEEDBACK", title: TEXTS.rated(rating), message: comment || report.title }]],
   }))
-  await prisma.feedback.upsert({
-    where: { reportId: id },
-    create: { reportId: id, rating, comment },
-    update: { rating, comment, reply: null, repliedAt: null },
-  })
-  return { ...result, feedback: { rating, comment } }
-}
 
 export const reopen = (id, { note }, user, can) =>
   move(id, user, can, "reopen", (report, settings) => ({
@@ -342,11 +343,13 @@ export const remove = async (id, user, can) => {
   const { report } = await loadReport(id, user)
   const actions = actionsFor(report, user, can, await getSettings())
   if (!actions.includes("delete") && !actions.includes("withdraw")) throw forbidden("This report can't be removed any more")
+  const events = await prisma.reportEvent.findMany({ where: { reportId: id }, select: { images: true } })
   await prisma.$transaction([
     prisma.feedback.deleteMany({ where: { reportId: id } }),
     prisma.report.delete({ where: { id } }),
     prisma.location.delete({ where: { id: report.locationId } }),
   ])
+  removeFiles([...report.imageUrls, report.videoUrl, ...report.resolutionImages, ...events.flatMap(({ images }) => images)])
   const actor = report.isAnonymous && report.reporterId === user.id ? null : user
   await record(actor, "DELETE_REPORT", target(report), `Removed "${report.title}"`)
   refresh(report)

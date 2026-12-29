@@ -36,8 +36,7 @@ export const presentNotification = ({ metadata, ...row }) => {
   return { ...row, title, metadata: link }
 }
 
-/** Title and message are plain text, or an object with one text per language. */
-export const notify = async (recipients, { type, title = "Negari", message, metadata = {}, from }) => {
+const deliver = async (recipients, { type, title = "Negari", message, metadata = {}, from }) => {
   const userIds = [...new Set([recipients].flat())].filter((userId) => userId && userId !== from?.id)
   if (!userIds.length) return
   const people = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, locale: true } })
@@ -54,3 +53,7 @@ export const notify = async (recipients, { type, title = "Negari", message, meta
   notices.forEach((notice) => emitTo(notice.recipientId, "notification", notice))
   push(notices).catch((error) => logger.warn({ err: error }, "Push message could not be sent"))
 }
+
+/** Title and message are plain text, or an object with one text per language. A problem here never fails the step itself. */
+export const notify = (recipients, notice) =>
+  deliver(recipients, notice).catch((error) => logger.error({ err: error }, "A notification could not be stored"))

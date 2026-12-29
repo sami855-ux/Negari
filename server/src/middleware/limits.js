@@ -31,3 +31,4 @@ export const loginLimit = limit(15, 8, {
 export const codeLimit = limit(15, 10, { keyGenerator: (req) => `${email(req)}|${ip(req)}` })
 export const emailLimit = limit(60, 5, { keyGenerator: email })
 export const createLimit = limit(60, 30, { keyGenerator: (req) => req.user.id })
+export const writeLimit = limit(5, 100, { keyGenerator: (req) => req.user.id })

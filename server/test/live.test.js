@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { after, before, beforeEach, test } from "node:test"
 import { io } from "socket.io-client"
-import { form, makeUser, photo, prisma, reset, startServer, waitFor } from "./helpers.js"
+import { form, makeUser, openFile, photo, prisma, reset, startServer, waitFor } from "./helpers.js"
 
 let server
 const sockets = []
@@ -47,7 +47,9 @@ test("messages arrive live, are read, and only their writer can delete them", as
 
   assert.equal((await outsider.del(`/messages/${sent.data.id}`)).status, 404)
   assert.equal((await worker.del(`/messages/${sent.data.id}`)).status, 404)
+  assert.equal((await openFile(server, sent.data.image)).status, 200)
   assert.equal((await officer.del(`/messages/${sent.data.id}`)).status, 204)
+  await waitFor(async () => (await openFile(server, sent.data.image)).status === 404)
   assert.equal((await outsider.get("/messages")).data.length, 0)
 })
 

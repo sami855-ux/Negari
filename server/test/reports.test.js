@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
+import { readdir } from "node:fs/promises"
 import { after, before, beforeEach, test } from "node:test"
-import { form, makeUser, photo, prisma, request, reset, square, startServer, waitFor } from "./helpers.js"
+import { form, makeUser, openFile, photo, prisma, request, reset, square, startServer, waitFor } from "./helpers.js"
 
 let server, admin, officer, stranger, worker, hana, samuel, region, roads
 const { byRules } = await import("../src/services/triage.js")
@@ -204,7 +205,7 @@ test("internal notes stay with the staff", async () => {
 
 test("photos lose their hidden location, and other files are refused", async () => {
   const { images } = await send(hana, {}, [["images", await photo(true)]])
-  const file = await fetch(images[0].replace(/^https?:\/\/[^/]+/, server.url))
+  const file = await openFile(server, images[0])
   assert.equal(file.status, 200)
   const bytes = Buffer.from(await file.arrayBuffer())
   assert.equal(bytes.includes("SecretPhone"), false)
@@ -226,7 +227,7 @@ test("a video loses its hidden place too, and a fake one is refused", async () =
   const place = box("udta", box("\u00a9xyz", "+09.0123+038.7654/"))
   const film = Buffer.concat([box("ftyp", "mp42"), box("moov", box("mvhd", "length"), place, box("trak", box("tkhd", "track"), place)), box("mdat", "pictures")])
   const { video } = await send(hana, {}, [["video", new Blob([film], { type: "video/mp4" })]])
-  const file = await fetch(video.replace(/^https?:\/\/[^/]+/, server.url))
+  const file = await openFile(server, video)
   assert.equal(file.headers.get("content-type"), "video/mp4")
   const bytes = Buffer.from(await file.arrayBuffer())
   assert.equal(bytes.length, film.length)
@@ -280,6 +281,19 @@ test("reports can be withdrawn early, and open work blocks removing staff", asyn
   assert.equal((await hana.del(`/reports/${id}`)).status, 204)
   assert.equal(await prisma.location.count(), 0)
   assert.equal((await admin.del(`/users/${officer.id}`)).status, 204)
+})
+
+test("photos go offline with their report, and refused ones are not kept", async () => {
+  const { id, images } = await send(hana, {}, [["images", await photo()]])
+  assert.equal((await openFile(server, images[0])).status, 200)
+  await step(officer, id, "verify", {})
+  await step(officer, id, "assign", { workerId: worker.id })
+  const stored = async () => (await readdir("uploads/proof").catch(() => [])).length
+  const before = await stored()
+  assert.equal((await worker.post(`/reports/${id}/resolve`, await proof())).error.code, "STEP_CLOSED")
+  await waitFor(async () => (await stored()) === before)
+  assert.equal((await admin.del(`/reports/${id}`)).status, 204)
+  await waitFor(async () => (await openFile(server, images[0])).status === 404)
 })
 
 test("people read notifications in their own language", async () => {

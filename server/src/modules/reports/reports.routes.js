@@ -4,9 +4,9 @@ import { toCsv } from "../../lib/csv.js"
 import { boundingBox, distanceMeters } from "../../lib/geo.js"
 import { created, done, id, pageMeta, send, toPage } from "../../lib/http.js"
 import prisma from "../../lib/prisma.js"
-import { saveImage, saveVideo } from "../../lib/storage.js"
+import { removeFiles, saveImage, saveVideo } from "../../lib/storage.js"
 import { requirePermission, requireRole, requireUser } from "../../middleware/auth.js"
-import { createLimit } from "../../middleware/limits.js"
+import { createLimit, writeLimit } from "../../middleware/limits.js"
 import { once } from "../../middleware/once.js"
 import { oneAudio, proofFiles, reportFiles } from "../../middleware/upload.js"
 import { validate } from "../../middleware/validate.js"
@@ -25,6 +25,12 @@ const router = Router()
 router.use(requireUser)
 
 const images = (files = [], folder = "reports") => Promise.all(files.map((file) => saveImage(file, folder)))
+// Files are stored first. If the report doesn't take them, they go again.
+const orRemove = (files, work) =>
+  work.catch((error) => {
+    removeFiles(files)
+    throw error
+  })
 const viewsReports = (req, _res, next) => {
   if (isStaff(req.user) && !req.can.canViewReports) throw forbidden("Your role can't see reports", "MISSING_PERMISSION")
   next()
@@ -147,7 +153,8 @@ router.post("/", requireRole("CITIZEN"), once, createLimit, reportFiles, validat
     images(req.files?.images),
     req.files?.video?.[0] ? saveVideo(req.files.video[0], "reports") : null,
   ])
-  created(res, present(await reports.createReport(req.input.body, { images: photos, video }, req.user), req.user))
+  const report = await orRemove([...photos, video], reports.createReport(req.input.body, { images: photos, video }, req.user))
+  created(res, present(report, req.user))
 })
 
 router.get("/:id", validate({ params: id }), async (req, res) =>
@@ -171,7 +178,8 @@ const step = (path, schema, run) =>
 const stepWithPhotos = (path, schema, run, check = () => {}) =>
   router.post(`/:id/${path}`, once, proofFiles, validate({ params: id, body: schema }), async (req, res) => {
     check(req)
-    send(res, await run(req.input.params.id, req.input.body, await images(req.files, "proof"), req.user, req.can))
+    const photos = await images(req.files, "proof")
+    send(res, await orRemove(photos, run(req.input.params.id, req.input.body, photos, req.user, req.can)))
   })
 
 step("verify", schemas.verify, reports.verify)
@@ -224,7 +232,7 @@ router.get("/:id/comments", validate({ params: id }), async (req, res) => {
   send(res, comments.map((comment) => presentComment(comment, report, req.user)))
 })
 
-router.post("/:id/comments", once, createLimit, validate({ params: id, body: schemas.comment }), async (req, res) => {
+router.post("/:id/comments", once, writeLimit, validate({ params: id, body: schemas.comment }), async (req, res) => {
   const report = await loadInvolved(req)
   const { body, isInternal } = req.input.body
   if (isInternal && req.user.role === "CITIZEN") throw forbidden("Internal notes are for staff")

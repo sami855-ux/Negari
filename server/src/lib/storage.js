@@ -1,12 +1,15 @@
 import crypto from "node:crypto"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { v2 as cloudinary } from "cloudinary"
 import sharp from "sharp"
 import env from "../config/env.js"
 import { badRequest } from "./errors.js"
+import logger from "./logger.js"
 
 export const UPLOAD_DIR = path.resolve("uploads")
+const OWN_FILES = `${env.publicUrl}/uploads/`
+const CLOUD_FILE = /\/(image|video)\/upload\/(?:v\d+\/)?(.+)\.\w+$/
 
 if (env.has.cloudinary) {
   cloudinary.config({
@@ -27,7 +30,7 @@ const toDisk = async (buffer, folder, extension) => {
   const name = `${crypto.randomUUID()}.${extension}`
   await mkdir(path.join(UPLOAD_DIR, folder), { recursive: true })
   await writeFile(path.join(UPLOAD_DIR, folder, name), buffer)
-  return `${env.publicUrl}/uploads/${folder}/${name}`
+  return `${OWN_FILES}${folder}/${name}`
 }
 
 // Re-encoding drops the camera's location and device details, which matters for anonymous reports.
@@ -71,4 +74,20 @@ export const saveVideo = async (file, folder) => {
   return env.has.cloudinary
     ? toCloudinary(file.buffer, { folder: `negari/${folder}`, resource_type: "video" })
     : toDisk(file.buffer, folder, extension)
+}
+
+const removeFile = async (url) => {
+  if (url.startsWith(OWN_FILES)) {
+    const file = path.resolve(UPLOAD_DIR, url.slice(OWN_FILES.length))
+    if (file.startsWith(UPLOAD_DIR + path.sep)) await rm(file, { force: true })
+  } else if (env.has.cloudinary && url.startsWith(`https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/`)) {
+    const [, resource_type, publicId] = url.match(CLOUD_FILE) ?? []
+    if (publicId) await cloudinary.uploader.destroy(decodeURIComponent(publicId), { resource_type, invalidate: true })
+  }
+}
+
+/** Takes photos and videos offline once nothing shows them any more. Pictures from other sites are left alone. */
+export const removeFiles = async (urls) => {
+  const results = await Promise.allSettled([...new Set(urls)].filter(Boolean).map(removeFile))
+  for (const { reason } of results) if (reason) logger.warn({ err: reason }, "A file could not be removed")
 }

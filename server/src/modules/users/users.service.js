@@ -1,5 +1,6 @@
 import { conflict, forbidden, notFound } from "../../lib/errors.js"
 import prisma from "../../lib/prisma.js"
+import { removeFiles } from "../../lib/storage.js"
 import { signOutEverywhere } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
 import { sendInvite } from "../../services/mailer.js"
@@ -68,6 +69,7 @@ export const closeAccount = async (user, actor) => {
     prisma.notification.deleteMany({ where: { recipientId: user.id } }),
     prisma.activityLog.updateMany({ where: { actorId: user.id }, data: { actorName: "Former member" } }),
   ])
+  removeFiles([user.profilePicture])
   signOutEverywhere(user.id)
   await record(actor.id === user.id ? null : actor, "USER_DELETED", { type: "USER", id: user.id }, `Closed a ${ROLE_NAMES[user.role]} account`)
 }

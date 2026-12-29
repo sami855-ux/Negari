@@ -3,9 +3,9 @@ import { z } from "zod"
 import { badRequest, forbidden, notFound } from "../../lib/errors.js"
 import { created, done, id, send } from "../../lib/http.js"
 import prisma from "../../lib/prisma.js"
-import { saveImage } from "../../lib/storage.js"
+import { removeFiles, saveImage } from "../../lib/storage.js"
 import { requireUser } from "../../middleware/auth.js"
-import { createLimit } from "../../middleware/limits.js"
+import { writeLimit } from "../../middleware/limits.js"
 import { oneImage } from "../../middleware/upload.js"
 import { validate } from "../../middleware/validate.js"
 import { emitTo, isOnline } from "../../realtime/socket.js"
@@ -93,7 +93,7 @@ router.get(
 
 router.post(
   "/with/:id",
-  createLimit,
+  writeLimit,
   oneImage("image"),
   validate({ params: id, body: z.object({ text: z.string().trim().max(4000).optional() }) }),
   async (req, res) => {
@@ -147,6 +147,7 @@ router.delete("/:id", validate({ params: id }), async (req, res) => {
   const message = await prisma.message.findUnique({ where: { id: req.input.params.id }, include: { conversation: true } })
   if (message?.senderId !== req.user.id) throw notFound("This message")
   await prisma.message.delete({ where: { id: message.id } })
+  removeFiles([message.attachmentUrl])
   const { participantAId, participantBId } = message.conversation
   emitTo(participantAId === req.user.id ? participantBId : participantAId, "message:deleted", { id: message.id, from: req.user.id })
   done(res)

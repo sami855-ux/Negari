@@ -84,6 +84,8 @@ export const photo = async (withLocation = false) => {
   return new Blob([data], { type: "image/jpeg" })
 }
 
+export const openFile = (server, url) => fetch(url.replace(/^https?:\/\/[^/]+/, server.url))
+
 export const form = (fields, files = []) => {
   const data = new FormData()
   for (const [key, value] of Object.entries(fields)) if (value !== undefined) data.append(key, String(value))
