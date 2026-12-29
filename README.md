@@ -29,7 +29,8 @@ Every report walks the same six steps, and everyone involved sees the same trail
 **Residents**
 - Report with up to 5 photos, a short video, a pin on the map and a voice note that turns into text
 - See reports close by before sending, and add a voice with "Me too" instead of a duplicate
-- Hide their name, mark a danger, answer questions from the officer
+- Hide their name. The place and phone details hidden inside photos and videos are always removed
+- Mark a danger and answer questions from the officer
 - Confirm and rate finished work, or open a report again within the allowed days
 - Follow any report by its code without signing in
 

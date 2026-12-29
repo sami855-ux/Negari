@@ -215,6 +215,28 @@ test("photos lose their hidden location, and other files are refused", async () 
   assert.equal(refused.status, 400, refused.text)
 })
 
+test("a video loses its hidden place too, and a fake one is refused", async () => {
+  const box = (type, ...parts) => {
+    const body = Buffer.concat(parts.map((part) => Buffer.from(part, "latin1")))
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(body.length + 8)
+    head.write(type, 4, "latin1")
+    return Buffer.concat([head, body])
+  }
+  const place = box("udta", box("\u00a9xyz", "+09.0123+038.7654/"))
+  const film = Buffer.concat([box("ftyp", "mp42"), box("moov", box("mvhd", "length"), place, box("trak", box("tkhd", "track"), place)), box("mdat", "pictures")])
+  const { video } = await send(hana, {}, [["video", new Blob([film], { type: "video/mp4" })]])
+  const file = await fetch(video.replace(/^https?:\/\/[^/]+/, server.url))
+  assert.equal(file.headers.get("content-type"), "video/mp4")
+  const bytes = Buffer.from(await file.arrayBuffer())
+  assert.equal(bytes.length, film.length)
+  assert.equal(bytes.includes("+09.0123"), false)
+  for (const part of ["mvhd", "track", "pictures"]) assert.ok(bytes.includes(part), part)
+  const fields = { title: "Deep pothole", description: "The hole is in the right lane.", latitude: 9.5, longitude: 38.5 }
+  const fake = await hana.post("/reports", form(fields, [["video", new Blob(["<script>alert(1)</script>"], { type: "video/mp4" })]]))
+  assert.equal(fake.error.code, "BAD_VIDEO")
+})
+
 test("bad input gets a clear answer", async () => {
   const response = await hana.post("/reports", form({ title: "Hi", description: "short", latitude: 200, longitude: 38 }))
   assert.equal(response.status, 422)

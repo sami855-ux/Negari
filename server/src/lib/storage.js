@@ -50,9 +50,24 @@ export const saveImage = async (file, folder, size = 1600) => {
 const isVideo = (buffer) =>
   buffer.subarray(4, 8).toString("latin1") === "ftyp" || buffer.subarray(0, 4).toString("hex") === "1a45dfa3"
 
+// Phones write the place and the device into these parts of an MP4. Emptied and marked as free, players skip them.
+const clearVideoTags = (buffer, start = 0, end = buffer.length) => {
+  for (let at = start; at + 8 <= end; ) {
+    const type = buffer.toString("latin1", at + 4, at + 8)
+    const isLong = buffer.readUInt32BE(at) === 1 && at + 16 <= end
+    const head = isLong ? 16 : 8
+    const size = isLong ? Number(buffer.readBigUInt64BE(at + 8)) : buffer.readUInt32BE(at) || end - at
+    if (size < head || at + size > end) return
+    if (["udta", "meta", "uuid"].includes(type)) buffer.fill(0, at + head, at + size).write("free", at + 4, "latin1")
+    else if (["moov", "trak"].includes(type)) clearVideoTags(buffer, at + head, at + size)
+    at += size
+  }
+}
+
 export const saveVideo = async (file, folder) => {
   if (!isVideo(file.buffer)) throw badRequest("The video could not be read. Use an MP4 or WebM file.", "BAD_VIDEO")
   const extension = file.buffer.subarray(0, 4).toString("hex") === "1a45dfa3" ? "webm" : "mp4"
+  if (extension === "mp4") clearVideoTags(file.buffer)
   return env.has.cloudinary
     ? toCloudinary(file.buffer, { folder: `negari/${folder}`, resource_type: "video" })
     : toDisk(file.buffer, folder, extension)
