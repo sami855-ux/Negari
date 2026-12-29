@@ -1,4 +1,4 @@
-import { Check, ThumbsUp } from "lucide-react-native"
+import { Check, ThumbsUp } from "@/components/icons"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated"
 import { query } from "@/lib/api"
@@ -8,10 +8,10 @@ import { useText } from "@/lib/i18n"
 import { useTone } from "@/lib/session"
 import { colors } from "@/lib/theme"
 import type { Report, Spot } from "@/lib/types"
-import { StatusTag, Thumb } from "../bits"
 import { Button } from "../button"
-import { openReport } from "../report-card"
 import { Press } from "../press"
+import { openReport } from "../report-row"
+import { Ring } from "../ring"
 import { Text } from "../text"
 
 const Row = ({ report }: { report: Report }) => {
@@ -21,26 +21,25 @@ const Row = ({ report }: { report: Report }) => {
   return (
     <View style={styles.row}>
       <Press onPress={() => openReport(report.id)} style={styles.open}>
-        <Thumb report={report} size={50} />
+        <Ring report={report} size={54} />
         <View style={styles.text}>
-          <Text look="label" numberOfLines={2}>
+          <Text look="strong" numberOfLines={2}>
             {report.title}
           </Text>
           <Text look="small" color={colors.muted}>
             {t("place.away", { distance: distance(report.distance ?? 0) })}
           </Text>
-          <StatusTag status={report.status} />
         </View>
       </Press>
       {report.isSupported ? (
         <Animated.View entering={FadeIn} style={styles.added}>
-          <Check size={17} color={tone.base} strokeWidth={2.6} />
+          <Check size={18} color={tone.base} strokeWidth={2.8} />
           <Text look="label" color={tone.deep}>
             {t("report.added")}
           </Text>
         </Animated.View>
       ) : (
-        <Button small look="plain" icon={ThumbsUp} busy={isPending} onPress={() => send({ path: `/reports/${report.id}/support`, method: "PUT" })}>
+        <Button small look="light" icon={ThumbsUp} busy={isPending} onPress={() => send({ path: `/reports/${report.id}/support`, method: "PUT" })}>
           {t("report.meToo")}
         </Button>
       )}
@@ -54,11 +53,13 @@ export const Nearby = ({ spot }: { spot: Spot }) => {
   const { data } = useGet<Report[]>(`/reports/nearby${query({ latitude: spot.latitude.toFixed(5), longitude: spot.longitude.toFixed(5) })}`)
   if (!data?.length) return null
   return (
-    <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut} layout={LinearTransition} style={styles.box}>
-      <Text look="strong">{t("report.nearby")}</Text>
-      <Text look="small" color={colors.muted}>
-        {t("report.nearbyHint")}
-      </Text>
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut} layout={LinearTransition} style={styles.box}>
+      <View style={styles.head}>
+        <Text look="heading">{t("report.nearby")}</Text>
+        <Text look="small" color={colors.muted}>
+          {t("report.nearbyHint")}
+        </Text>
+      </View>
       {data.slice(0, 3).map((report) => (
         <Row key={report.id} report={report} />
       ))}
@@ -67,9 +68,10 @@ export const Nearby = ({ spot }: { spot: Spot }) => {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 6, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.white },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, marginTop: 6, borderTopWidth: 1, borderTopColor: colors.line },
-  open: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  text: { flex: 1, gap: 2 },
+  box: { gap: 16, padding: 18, borderRadius: 30, backgroundColor: colors.fill },
+  head: { gap: 3 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  open: { flex: 1, flexDirection: "row", alignItems: "center", gap: 13 },
+  text: { flex: 1, gap: 1 },
   added: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 },
 })

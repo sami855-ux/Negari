@@ -1,4 +1,4 @@
-import { ArrowUp, ImagePlus } from "lucide-react-native"
+import { ArrowUp, ImagePlus } from "@/components/icons"
 import type { ReactNode } from "react"
 import { Platform, StyleSheet, TextInput, View } from "react-native"
 import { useText } from "@/lib/i18n"
@@ -27,7 +27,7 @@ export const Composer = ({ value, onChange, onSend, onPhoto, placeholder, busy, 
     <Footer>
       {children}
       <View style={styles.row}>
-        {onPhoto && <IconButton icon={ImagePlus} label={t("chat.addPhoto")} color={colors.muted} onPress={onPhoto} style={styles.photo} />}
+        {onPhoto && <IconButton look="fill" icon={ImagePlus} label={t("chat.addPhoto")} onPress={onPhoto} style={styles.photo} />}
         <TextInput
           value={value}
           onChangeText={onChange}
@@ -46,7 +46,7 @@ export const Composer = ({ value, onChange, onSend, onPhoto, placeholder, busy, 
           disabled={!isReady}
           accessibilityLabel={t("send")}
           accessibilityState={{ disabled: !isReady, busy }}
-          style={[styles.send, { backgroundColor: isReady ? tone.base : "#cbd3d7" }]}
+          style={[styles.send, { backgroundColor: isReady ? tone.base : "#c6cdd0" }]}
         >
           <ArrowUp size={22} color={colors.white} strokeWidth={2.6} />
         </Press>
@@ -57,21 +57,21 @@ export const Composer = ({ value, onChange, onSend, onPhoto, placeholder, busy, 
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  photo: { marginLeft: -8, marginBottom: 1 },
+  photo: { width: 48, height: 48, borderRadius: 24 },
   input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     maxHeight: 132,
-    paddingHorizontal: 15,
-    paddingTop: 11,
-    paddingBottom: 11,
-    borderRadius: 22,
-    backgroundColor: colors.wash,
+    paddingHorizontal: 18,
+    paddingTop: 13,
+    paddingBottom: 13,
+    borderRadius: 24,
+    backgroundColor: colors.fill,
     fontFamily: fonts.regular,
     fontSize: 16,
     lineHeight: 21,
     color: colors.ink,
     ...noOutline,
   },
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
 })

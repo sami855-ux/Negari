@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { randomUUID } from "expo-crypto"
 import { Image } from "expo-image"
 import { useIsFocused, useLocalSearchParams } from "expo-router"
-import { Check, CheckCheck, Clock3 } from "lucide-react-native"
+import { Check, CheckCheck, Clock3 } from "@/components/icons"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { FlatList, StyleSheet, View } from "react-native"
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated"
@@ -41,7 +41,7 @@ const Bubble = ({ message, isPending, onHold, onPhoto }: { message: Message; isP
         onPress={image ? () => onPhoto(image) : undefined}
         onLongPress={onHold}
         accessibilityRole={image ? "button" : "text"}
-        style={[styles.bubble, isMine ? { backgroundColor: tone.base, borderBottomRightRadius: 6 } : styles.theirs]}
+        style={[styles.bubble, isMine ? { backgroundColor: tone.base, borderBottomRightRadius: 7 } : styles.theirs]}
       >
         {image && <Image source={image} style={styles.image} contentFit="cover" transition={150} accessibilityLabel={t("inbox.photo")} />}
         {text && <Text color={front}>{text}</Text>}
@@ -161,7 +161,7 @@ export default function ChatPage() {
       <Header>
         {other && (
           <View style={styles.person}>
-            <Avatar person={other} size={38} online={other.isOnline} />
+            <Avatar person={other} size={44} online={other.isOnline} />
             <View style={styles.grow}>
               <Text look="strong" numberOfLines={1} accessibilityRole="header">
                 {other.username}
@@ -207,7 +207,7 @@ export default function ChatPage() {
           />
         ) : (
           <View style={styles.hello}>
-            <Avatar person={data.with} size={72} />
+            <Avatar person={data.with} size={96} />
             <Text color={colors.muted}>{t("chat.hello", { name: firstName(data.with.username) })}</Text>
           </View>
         )
@@ -239,16 +239,16 @@ export default function ChatPage() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
+  page: { flex: 1, backgroundColor: colors.white },
   grow: { flex: 1 },
   person: { flex: 1, flexDirection: "row", alignItems: "center", gap: 11 },
   list: { width: "100%", maxWidth: 720, alignSelf: "center", gap: 7, paddingHorizontal: 16, paddingVertical: 14 },
   day: { paddingVertical: 12 },
   side: { alignSelf: "flex-start", maxWidth: "82%" },
   mine: { alignSelf: "flex-end" },
-  bubble: { gap: 4, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 7, borderRadius: 19 },
-  theirs: { borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 6, backgroundColor: colors.white },
-  image: { width: 220, height: 220, marginHorizontal: -8, marginTop: -3, borderRadius: 14, backgroundColor: colors.wash },
+  bubble: { gap: 4, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, borderRadius: 24 },
+  theirs: { borderBottomLeftRadius: 7, backgroundColor: colors.fill },
+  image: { width: 220, height: 220, marginHorizontal: -8, marginTop: -3, borderRadius: 18, backgroundColor: colors.fill },
   meta: { alignSelf: "flex-end", flexDirection: "row", alignItems: "center", gap: 4 },
   hello: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
 })

@@ -1,5 +1,5 @@
 import { NotificationFeedbackType, notificationAsync } from "expo-haptics"
-import { CircleAlert, CircleCheck, Info } from "lucide-react-native"
+import { CircleAlert, CircleCheck, Info } from "@/components/icons"
 import { useEffect, useSyncExternalStore } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import { Gesture, GestureDetector } from "react-native-gesture-handler"
@@ -7,7 +7,7 @@ import Animated, { FadeInUp, FadeOutUp, useAnimatedStyle, useSharedValue, withSp
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { scheduleOnRN } from "react-native-worklets"
 import { useTone } from "@/lib/session"
-import { colors } from "@/lib/theme"
+import { colors, float } from "@/lib/theme"
 import { Text } from "./text"
 
 type Kind = "success" | "error" | "info"
@@ -53,7 +53,7 @@ const Message = ({ item }: { item: Item }) => {
 
   return (
     <GestureDetector gesture={swipe}>
-      <Animated.View entering={FadeInUp.springify().damping(18).stiffness(180)} exiting={FadeOutUp.duration(180)}>
+      <Animated.View entering={FadeInUp.springify().damping(20).stiffness(260)} exiting={FadeOutUp.duration(180)}>
         <Animated.View style={moved}>
           <Pressable
             accessibilityRole="alert"
@@ -97,13 +97,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     maxWidth: 480,
-    paddingVertical: 13,
-    paddingHorizontal: 15,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.line,
+    paddingVertical: 15,
+    paddingHorizontal: 19,
+    borderRadius: 26,
     backgroundColor: colors.white,
-    boxShadow: "0 8px 24px rgba(20, 24, 27, 0.14)",
+    boxShadow: float,
   },
   text: { flexShrink: 1, gap: 2 },
 })

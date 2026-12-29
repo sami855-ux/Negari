@@ -1,4 +1,4 @@
-import { CircleCheck } from "lucide-react-native"
+import { CircleCheck } from "@/components/icons"
 import { useState } from "react"
 import { ActivityIndicator, StyleSheet, View } from "react-native"
 import Animated, { FadeOut, LinearTransition } from "react-native-reanimated"
@@ -44,7 +44,7 @@ export default function OutboxPage() {
                 <Button small look="quiet" disabled={isSending} onPress={() => setRemoving(parcel)}>
                   {t("offline.discardButton")}
                 </Button>
-                <Button small look="plain" disabled={isSending || !isOnline} onPress={() => retry(parcel.id)}>
+                <Button small look="light" disabled={isSending || !isOnline} onPress={() => retry(parcel.id)}>
                   {t("retry")}
                 </Button>
               </View>
@@ -69,8 +69,8 @@ export default function OutboxPage() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 11 },
-  card: { gap: 10, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.white },
+  list: { gap: 10 },
+  card: { gap: 12, padding: 20, borderRadius: 30, backgroundColor: colors.fill },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { flex: 1, gap: 2 },
   buttons: { flexDirection: "row", justifyContent: "flex-end", gap: 6 },

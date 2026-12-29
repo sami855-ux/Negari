@@ -1,4 +1,4 @@
-import { MailCheck } from "lucide-react-native"
+import { MailCheck } from "@/components/icons"
 import { useState } from "react"
 import { View } from "react-native"
 import { Empty } from "@/components/bits"

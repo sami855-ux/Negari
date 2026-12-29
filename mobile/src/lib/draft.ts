@@ -4,8 +4,7 @@ import { fileExists } from "./files"
 import type { Photo, Spot } from "./types"
 
 export type Draft = {
-  title: string
-  description: string
+  text: string
   photos: Photo[]
   video: Photo | null
   spot: Spot | null
@@ -18,8 +17,7 @@ export type Draft = {
 }
 
 const EMPTY: Draft = {
-  title: "",
-  description: "",
+  text: "",
   photos: [],
   video: null,
   spot: null,
@@ -31,19 +29,47 @@ const EMPTY: Draft = {
   isAnonymous: false,
 }
 
+type Stored = Partial<Draft & { title: string; description: string }>
+const storeOf = (userId: string) => `negari.draft.${userId}`
+// Drafts from before the form had one text box keep their words.
+const textOf = ({ text, title, description }: Stored) => text ?? [title, description].filter(Boolean).join(". ")
+
+/** The first words of what waits to be sent, for the home page. */
+export const peekDraft = async (userId: string) => {
+  const stored = await AsyncStorage.getItem(storeOf(userId)).catch(() => null)
+  return stored ? textOf(JSON.parse(stored)).trim() : ""
+}
+
+/** The server wants a title. The first sentence is one. */
+export const titleOf = (text: string) => {
+  const whole = text.trim().replace(/\s+/g, " ")
+  const first = text.trim().split(/(?<=[.!?።])\s|\n/)[0].replace(/[.።]$/, "").trim()
+  const line = first.length < 4 ? whole : first
+  if (line.length <= 90) return line
+  return `${line.slice(0, 90).replace(/\s+\S*$/, "")}…`
+}
+
+/** What a description says beyond the title above it. */
+export const beyondTitle = ({ title, description }: { title: string; description: string }) => {
+  if (!description.startsWith(title)) return description
+  return description.slice(title.length).replace(/^[\s.!?።]+/, "")
+}
+
 /** A half written report survives a phone call, a closed app and an empty battery. */
 export const useDraft = (userId: string) => {
-  const store = `negari.draft.${userId}`
+  const store = storeOf(userId)
   const [draft, setDraft] = useState<Draft | null>(null)
   const isCleared = useRef(false)
 
   useEffect(() => {
     AsyncStorage.getItem(store)
       .then((stored) => {
-        const saved: Partial<Draft> = stored ? JSON.parse(stored) : {}
+        const saved: Stored = stored ? JSON.parse(stored) : {}
+        const { title, description, ...rest } = saved
         setDraft({
           ...EMPTY,
-          ...saved,
+          ...rest,
+          text: textOf({ text: rest.text, title, description }),
           photos: (saved.photos ?? []).filter(({ uri }) => fileExists(uri)),
           video: saved.video && fileExists(saved.video.uri) ? saved.video : null,
         })
@@ -64,6 +90,6 @@ export const useDraft = (userId: string) => {
     await AsyncStorage.removeItem(store)
   }, [store])
 
-  const isEmpty = !draft || (!draft.title.trim() && !draft.description.trim() && !draft.photos.length && !draft.video)
+  const isEmpty = !draft || (!draft.text.trim() && !draft.photos.length && !draft.video)
   return { draft, set, setPhotos, clear, isEmpty }
 }

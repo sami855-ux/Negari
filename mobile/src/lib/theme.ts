@@ -2,17 +2,19 @@ import { Platform } from "react-native"
 import type { Role, Status } from "./types"
 
 export const colors = {
-  ink: "#14181b",
-  muted: "#59636a",
-  faint: "#87929a",
-  line: "#e2e6e8",
-  wash: "#eff1f2",
-  paper: "#f7f8f8",
+  ink: "#0f1214",
+  muted: "#5b646a",
+  faint: "#7b858b",
+  line: "#e4e8e9",
+  fill: "#f3f5f5",
   white: "#ffffff",
   danger: "#b4232c",
-  dangerSoft: "#fbeced",
+  dangerSoft: "#fdeeee",
   star: "#e0a100",
 }
+
+/** Only things that lie above others have a shadow. */
+export const float = "0 6px 26px rgba(15, 18, 20, 0.13)"
 
 export type Tone = { base: string; deep: string; soft: string }
 
@@ -40,7 +42,6 @@ export const fonts = {
   regular: "Inter_400Regular",
   medium: "Inter_500Medium",
   semibold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
 }
 
 /** Fields show their focus with the border. */

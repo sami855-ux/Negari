@@ -1,140 +1,109 @@
 import { Image } from "expo-image"
-import { Camera, Images, Play, Video, X } from "lucide-react-native"
+import { Camera, Images, type LucideIcon, Play, Video, X } from "@/components/icons"
 import { useState } from "react"
 import { ActivityIndicator, FlatList, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import Animated, { LinearTransition, ZoomIn, ZoomOut } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useText } from "@/lib/i18n"
-import { MOST_PHOTOS, choosePhotos, chooseVideo, recordVideo, takePhoto } from "@/lib/photos"
 import { useTone } from "@/lib/session"
 import { colors } from "@/lib/theme"
 import type { Photo } from "@/lib/types"
+import type { Picker } from "@/lib/use-picker"
 import { IconButton } from "./button"
 import { Press } from "./press"
 import { Sheet, SheetItem } from "./sheet"
 import { Text } from "./text"
-import { toast } from "./toast"
 
 const Remove = ({ label, onPress }: { label: string; onPress: () => void }) => (
   <Press onPress={onPress} accessibilityLabel={label} hitSlop={10} style={styles.remove}>
-    <X size={14} color={colors.white} strokeWidth={2.6} />
+    <X size={15} color={colors.ink} strokeWidth={2.6} />
   </Press>
 )
 
-type PickerProps = {
-  label: string
-  hint?: string
-  error?: string
-  photos: Photo[]
-  onChange: (update: (photos: Photo[]) => Photo[]) => void
-  /** Chosen photos are still being made ready. */
-  onWork: (isWorking: boolean) => void
-  video?: Photo | null
-  onVideo?: (video: Photo | null) => void
-}
+const Add = ({ icon: Icon, label, onPress, disabled }: { icon: LucideIcon; label: string; onPress: () => void; disabled: boolean }) => (
+  <Press onPress={onPress} disabled={disabled} style={styles.add}>
+    <Icon size={23} color={colors.ink} />
+    <Text look="small" center numberOfLines={2} maxFontSizeMultiplier={1.2}>
+      {label}
+    </Text>
+  </Press>
+)
 
-export const PhotoPicker = ({ label, hint, error, photos, onChange, onWork, video, onVideo }: PickerProps) => {
+type PickerProps = { picker: Picker; photos: Photo[]; video?: Photo | null; onVideo?: (video: Photo | null) => void; error?: string }
+
+export const PhotoPicker = ({ picker, photos, video, onVideo, error }: PickerProps) => {
   const { t } = useText()
   const tone = useTone()
-  const [isBusy, setIsBusy] = useState(false)
   const [isAsking, setIsAsking] = useState(false)
-  const [coming, setComing] = useState(0)
-  const room = MOST_PHOTOS - photos.length - coming
-
-  const expect = (count: number) => {
-    setComing(count)
-    onWork(count > 0)
-  }
-  const run = async (pick: () => Promise<void>) => {
-    if (isBusy) return
-    setIsBusy(true)
-    try {
-      await pick()
-    } catch (problem) {
-      toast.error((problem as Error).message)
-    } finally {
-      expect(0)
-      setIsBusy(false)
-    }
-  }
-  const add = (pick: () => Promise<Photo[]>) =>
-    run(async () => {
-      const picked = await pick()
-      onChange((now) => [...now, ...picked].slice(0, MOST_PHOTOS))
-    })
-  const addVideo = (pick: () => Promise<Photo | null>) => {
+  const { isBusy, coming, room } = picker
+  const isEmpty = !photos.length && !coming && !video
+  const film = (pick: () => void) => {
     setIsAsking(false)
-    run(async () => {
-      const picked = await pick()
-      if (picked) onVideo?.(picked)
-    })
+    pick()
   }
 
   return (
     <View style={styles.picker}>
-      <Text look="label">{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip} contentContainerStyle={styles.content}>
-        {photos.map(({ uri }) => (
-          <Animated.View key={uri} entering={ZoomIn.duration(180)} exiting={ZoomOut.duration(140)} layout={LinearTransition.duration(180)}>
-            <Image source={uri} style={styles.photo} contentFit="cover" />
-            <Remove label={t("photo.remove")} onPress={() => onChange((now) => now.filter((photo) => photo.uri !== uri))} />
-          </Animated.View>
-        ))}
-        {Array.from({ length: coming }, (_, index) => (
-          <Animated.View key={index} entering={ZoomIn.duration(180)} accessible accessibilityLabel={t("photo.working")} style={[styles.photo, styles.coming]}>
-            <ActivityIndicator color={tone.base} />
-          </Animated.View>
-        ))}
-        {video && (
-          <Animated.View key={video.uri} entering={ZoomIn.duration(180)} exiting={ZoomOut.duration(140)} layout={LinearTransition.duration(180)}>
-            <View style={[styles.photo, styles.video]}>
-              <Play size={22} color={colors.white} fill={colors.white} />
-              <Text look="small" color={colors.white}>
-                {t("video.name")}
-              </Text>
-            </View>
-            <Remove label={t("video.remove")} onPress={() => onVideo?.(null)} />
-          </Animated.View>
-        )}
-        <Animated.View layout={LinearTransition.duration(180)} style={styles.row}>
-          {room > 0 && (
-            <>
-              <Press onPress={() => add(() => takePhoto(expect))} disabled={isBusy} style={[styles.add, { borderColor: tone.base, backgroundColor: tone.soft }]}>
-                <Camera size={24} color={tone.base} />
-                <Text look="small" color={tone.deep} center>
-                  {t("photo.take")}
+      {isEmpty ? (
+        <View style={styles.row}>
+          <Press onPress={picker.take} disabled={isBusy} style={[styles.first, { backgroundColor: tone.soft }]}>
+            <Camera size={32} color={tone.base} strokeWidth={2} />
+            <Text look="strong" color={tone.deep}>
+              {t("photo.take")}
+            </Text>
+          </Press>
+          <View style={styles.others}>
+            <Add icon={Images} label={t("photo.choose")} onPress={picker.choose} disabled={isBusy} />
+            {onVideo && <Add icon={Video} label={t("video.add")} onPress={() => setIsAsking(true)} disabled={isBusy} />}
+          </View>
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip} contentContainerStyle={styles.content}>
+          {photos.map(({ uri }) => (
+            <Animated.View key={uri} entering={ZoomIn.duration(180)} exiting={ZoomOut.duration(140)} layout={LinearTransition.duration(180)}>
+              <Image source={uri} style={styles.photo} contentFit="cover" />
+              <Remove label={t("photo.remove")} onPress={() => picker.remove(uri)} />
+            </Animated.View>
+          ))}
+          {Array.from({ length: coming }, (_, index) => (
+            <Animated.View key={index} entering={ZoomIn.duration(180)} accessible accessibilityLabel={t("photo.working")} style={[styles.photo, styles.middle]}>
+              <ActivityIndicator color={tone.base} />
+            </Animated.View>
+          ))}
+          {video && (
+            <Animated.View key={video.uri} entering={ZoomIn.duration(180)} exiting={ZoomOut.duration(140)} layout={LinearTransition.duration(180)}>
+              <View style={[styles.photo, styles.middle, styles.video]}>
+                <Play size={26} color={colors.white} fill={colors.white} />
+                <Text look="label" color={colors.white}>
+                  {t("video.name")}
                 </Text>
-              </Press>
-              <Press onPress={() => add(() => choosePhotos(room, expect))} disabled={isBusy} style={styles.add}>
-                <Images size={24} color={colors.muted} />
-                <Text look="small" color={colors.muted} center>
-                  {t("photo.choose")}
-                </Text>
-              </Press>
-            </>
+              </View>
+              <Remove label={t("video.remove")} onPress={() => onVideo?.(null)} />
+            </Animated.View>
           )}
+          <Animated.View layout={LinearTransition.duration(180)} style={styles.more}>
+            {room > 0 && <Add icon={Camera} label={t("photo.take")} onPress={picker.take} disabled={isBusy} />}
+            {room > 0 && <Add icon={Images} label={t("photo.choose")} onPress={picker.choose} disabled={isBusy} />}
+          </Animated.View>
           {onVideo && !video && (
-            <Press onPress={() => setIsAsking(true)} disabled={isBusy} style={styles.add}>
-              <Video size={24} color={colors.muted} />
-              <Text look="small" color={colors.muted} center>
-                {t("video.add")}
-              </Text>
-            </Press>
+            <Animated.View layout={LinearTransition.duration(180)} style={styles.more}>
+              <Add icon={Video} label={t("video.add")} onPress={() => setIsAsking(true)} disabled={isBusy} />
+            </Animated.View>
           )}
-        </Animated.View>
-      </ScrollView>
-      {(error ?? hint) && (
-        <Text look="small" color={error ? colors.danger : colors.muted}>
-          {error ?? hint}
+        </ScrollView>
+      )}
+      {error && (
+        <Text look="small" color={colors.danger}>
+          {error}
         </Text>
       )}
       <Sheet open={isAsking} onClose={() => setIsAsking(false)} title={t("video.add")} hint={t("video.hint")}>
         <View>
-          <SheetItem icon={Video} onPress={() => addVideo(recordVideo)}>
+          <SheetItem icon={Video} onPress={() => film(picker.record)}>
             {t("video.record")}
           </SheetItem>
-          <SheetItem icon={Images} onPress={() => addVideo(chooseVideo)}>
+          <SheetItem icon={Images} onPress={() => film(picker.chooseVideo)}>
             {t("video.choose")}
           </SheetItem>
         </View>
@@ -188,17 +157,22 @@ export const PhotoViewer = ({ viewing, onClose }: { viewing: Viewing; onClose: (
   )
 }
 
+const HEIGHT = 172
+
 const styles = StyleSheet.create({
   picker: { gap: 8 },
+  row: { flexDirection: "row", gap: 8, height: HEIGHT },
+  first: { flex: 1.7, alignItems: "center", justifyContent: "center", gap: 10, borderRadius: 30 },
+  others: { flex: 1, gap: 8 },
   strip: { marginHorizontal: -20 },
-  row: { flexDirection: "row", gap: 10, alignItems: "flex-end" },
-  content: { flexDirection: "row", gap: 10, paddingTop: 7, paddingHorizontal: 20 },
-  photo: { width: 96, height: 96, borderRadius: 16, backgroundColor: colors.wash },
-  coming: { alignItems: "center", justifyContent: "center" },
-  video: { alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: colors.ink },
-  remove: { position: "absolute", top: -6, right: -6, width: 25, height: 25, borderRadius: 13, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.white, backgroundColor: colors.ink },
-  add: { width: 104, height: 96, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.white, alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 6 },
-  viewer: { flex: 1, backgroundColor: "rgba(10, 13, 15, 0.96)" },
-  close: { position: "absolute", right: 14, backgroundColor: "rgba(255, 255, 255, 0.14)" },
+  content: { flexDirection: "row", gap: 8, paddingHorizontal: 20 },
+  photo: { width: 132, height: HEIGHT, borderRadius: 28, backgroundColor: colors.fill },
+  middle: { alignItems: "center", justifyContent: "center", gap: 6 },
+  video: { backgroundColor: colors.ink },
+  remove: { position: "absolute", top: 9, right: 9, width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },
+  more: { width: 112, gap: 8 },
+  add: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 8, borderRadius: 26, backgroundColor: colors.fill },
+  viewer: { flex: 1, backgroundColor: "rgba(10, 12, 14, 0.97)" },
+  close: { position: "absolute", right: 16, backgroundColor: "rgba(255, 255, 255, 0.16)" },
   count: { position: "absolute", alignSelf: "center" },
 })

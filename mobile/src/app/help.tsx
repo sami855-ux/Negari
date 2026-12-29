@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react-native"
+import { ChevronDown } from "@/components/icons"
 import { useState } from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn, LinearTransition, useAnimatedStyle, withTiming } from "react-native-reanimated"
@@ -51,9 +51,9 @@ export default function HelpPage() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 10 },
-  question: { overflow: "hidden", borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.white },
-  ask: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 17, paddingVertical: 13 },
+  list: { gap: 8 },
+  question: { overflow: "hidden", borderRadius: 28, backgroundColor: colors.fill },
+  ask: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 15 },
   grow: { flex: 1 },
-  answer: { paddingHorizontal: 17, paddingBottom: 17 },
+  answer: { paddingHorizontal: 20, paddingBottom: 20 },
 })

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Search, X } from "lucide-react-native"
+import { Eye, EyeOff, Search, X } from "@/components/icons"
 import { type ComponentProps, type ReactNode, useState } from "react"
 import { Pressable, StyleSheet, Switch as NativeSwitch, TextInput, type TextInputProps, View } from "react-native"
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
@@ -17,7 +17,7 @@ export const Field = ({ label, hint, error, right, multiline, style, onFocus, on
   return (
     <View style={styles.field}>
       <Text look="label">{label}</Text>
-      <View style={[styles.box, isFocused && { borderColor: tone.base }, error && { borderColor: colors.danger }]}>
+      <View style={[styles.box, isFocused && { borderColor: tone.base, backgroundColor: colors.white }, error && { borderColor: colors.danger, backgroundColor: colors.white }]}>
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -119,12 +119,12 @@ export const Switch = ({ label, hint, value, onChange }: SwitchProps) => {
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 7 },
-  box: { flexDirection: "row", alignItems: "center", borderWidth: 1.5, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white, paddingRight: 4 },
-  input: { flex: 1, minHeight: 50, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, fontFamily: fonts.regular, color: colors.ink, minWidth: 0, ...noOutline },
-  multiline: { minHeight: 116, lineHeight: 23 },
-  search: { paddingLeft: 14, borderWidth: 1 },
-  searchInput: { minHeight: 46, paddingHorizontal: 10, paddingVertical: 8 },
-  switch: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12 },
-  switchText: { flex: 1, gap: 2 },
+  field: { gap: 8 },
+  box: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderColor: colors.fill, borderRadius: 20, backgroundColor: colors.fill, paddingRight: 5 },
+  input: { flex: 1, minHeight: 54, paddingHorizontal: 17, paddingVertical: 13, fontSize: 16, fontFamily: fonts.regular, color: colors.ink, minWidth: 0, ...noOutline },
+  multiline: { minHeight: 124, paddingTop: 16, lineHeight: 23 },
+  search: { paddingLeft: 17, borderRadius: 26 },
+  searchInput: { minHeight: 48, paddingHorizontal: 11, paddingVertical: 8 },
+  switch: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingVertical: 10 },
+  switchText: { flex: 1 },
 })

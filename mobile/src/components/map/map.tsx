@@ -1,4 +1,4 @@
-import { MapPinOff } from "lucide-react-native"
+import { MapPinOff } from "@/components/icons"
 import { useEffect, useRef, useState } from "react"
 import { Linking, StyleSheet } from "react-native"
 import { WebView } from "react-native-webview"

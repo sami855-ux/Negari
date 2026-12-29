@@ -1,4 +1,5 @@
 import { pinFill, tones } from "@/lib/theme"
+import { TILES } from "@/lib/tiles"
 import type { Report, Spot } from "@/lib/types"
 
 export type Point = Spot & { key: string; fill: string }
@@ -15,7 +16,6 @@ export type MapProps = {
   interactive?: boolean
 }
 
-const TILES = process.env.EXPO_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 
 export const pointOf = ({ id, status, location }: Pick<Report, "id" | "status" | "location">): Point => ({
   key: id,

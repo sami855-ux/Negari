@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#f7f8f8",
+    "backgroundColor": "#ffffff",
     "ios": {
       "bundleIdentifier": "com.samiux855.mobile",
       "supportsTablet": true
@@ -30,7 +30,18 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+              "./node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+              "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"
+            ]
+          }
+        }
+      ],
       "expo-image",
       "expo-secure-store",
       "expo-localization",

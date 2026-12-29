@@ -1,9 +1,8 @@
 import { Image } from "expo-image"
-import type { LucideIcon } from "lucide-react-native"
-import { CircleAlert, Construction, Droplet, Lightbulb, ShieldAlert, Star, Trash2, TreePine, TriangleAlert, WifiOff, Zap } from "lucide-react-native"
+import { CircleAlert, Construction, Droplet, Lightbulb, type LucideIcon, ShieldAlert, Star, Trash2, TreePine, TriangleAlert, WifiOff, Zap } from "@/components/icons"
 import { type ReactNode, createElement, useEffect } from "react"
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native"
-import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated"
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated"
 import { useText } from "@/lib/i18n"
 import { colors, statusColors, tones } from "@/lib/theme"
 import type { Category, Person, Report, Role, Severity, Status } from "@/lib/types"
@@ -13,23 +12,19 @@ import { Text } from "./text"
 
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[styles.card, style]}>{children}</View>
 
-/** Parts of a page come in one after the other. */
-export const Rise = ({ order = 0, children, style }: { order?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) => (
-  <Animated.View entering={FadeInDown.duration(320).delay(order * 60)} style={style}>
+export const Section = ({ title, action, onPress, children, style }: { title: string; action?: string; onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle> }) => (
+  <View style={[styles.section, style]}>
+    <View style={styles.sectionTop}>
+      <Text look="heading" style={styles.grow} accessibilityRole="header">
+        {title}
+      </Text>
+      {action && (
+        <Button small look="quiet" onPress={onPress} style={styles.sectionAction}>
+          {action}
+        </Button>
+      )}
+    </View>
     {children}
-  </Animated.View>
-)
-
-export const SectionTitle = ({ children, action, onPress }: { children: string; action?: string; onPress?: () => void }) => (
-  <View style={styles.section}>
-    <Text look="heading" style={styles.grow} accessibilityRole="header">
-      {children}
-    </Text>
-    {action && (
-      <Button small look="quiet" onPress={onPress} style={styles.sectionAction}>
-        {action}
-      </Button>
-    )}
   </View>
 )
 
@@ -42,11 +37,11 @@ const initials = (name: string) =>
     .join("")
 
 export const Avatar = ({ person, size = 40, online }: { person: Pick<Person, "username" | "profilePicture" | "role"> | null; size?: number; online?: boolean }) => {
-  const tone = person ? tones[person.role] : { soft: colors.wash, deep: colors.muted }
+  const tone = person ? tones[person.role] : { soft: colors.fill, deep: colors.muted }
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {person?.profilePicture ? (
-        <Image source={person.profilePicture} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.wash }} contentFit="cover" transition={150} />
+        <Image source={person.profilePicture} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.fill }} contentFit="cover" transition={150} />
       ) : (
         <View style={[styles.initials, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.soft }]}>
           <Text look="label" color={tone.deep} style={{ fontSize: size * 0.36, lineHeight: size * 0.5 }} maxFontSizeMultiplier={1}>
@@ -71,13 +66,15 @@ export const RoleTag = ({ role }: { role: Role }) => {
   )
 }
 
-export const StatusTag = ({ status }: { status: Status }) => {
+export const StatusTag = ({ status, small }: { status: Status; small?: boolean }) => {
   const { t } = useText()
   const isHollow = status === "NEEDS_MORE_INFO"
   return (
     <View style={styles.tag}>
       <View style={[styles.dot, isHollow ? { borderWidth: 2.5, borderColor: statusColors[status] } : { backgroundColor: statusColors[status] }]} />
-      <Text look="label">{t(`status.${status}`)}</Text>
+      <Text look={small ? "small" : "label"} color={small ? colors.muted : colors.ink} numberOfLines={1}>
+        {t(`status.${status}`)}
+      </Text>
     </View>
   )
 }
@@ -104,22 +101,14 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   shield: ShieldAlert,
   tree: TreePine,
 }
+export const categoryIcon = (category: Pick<Category, "icon"> | null) => CATEGORY_ICONS[category?.icon ?? ""] ?? CircleAlert
 
-export const CategoryMark = ({ category, size = 44 }: { category: Pick<Category, "icon" | "color"> | null; size?: number }) => {
-  const color = category?.color ?? colors.muted
-  return (
-    <View style={[styles.mark, { width: size, height: size, borderRadius: size * 0.27, backgroundColor: `${color}1a` }]}>
-      {createElement(CATEGORY_ICONS[category?.icon ?? ""] ?? CircleAlert, { size: size * 0.46, color, strokeWidth: 2 })}
-    </View>
-  )
+/** The first photo, or a sign for the kind of problem. Color is kept for the people, so the sign has none. */
+export const Thumb = ({ report, size = 56, radius = size * 0.3 }: { report: Pick<Report, "images" | "category">; size?: number; radius?: number }) => {
+  const shape = { width: size, height: size, borderRadius: radius }
+  if (report.images[0]) return <Image source={report.images[0]} style={[styles.thumb, shape]} contentFit="cover" transition={120} recyclingKey={report.images[0]} />
+  return <View style={[styles.thumb, shape]}>{createElement(categoryIcon(report.category), { size: size * 0.44, color: colors.ink, strokeWidth: 1.9 })}</View>
 }
-
-export const Thumb = ({ report, size = 56 }: { report: Pick<Report, "images" | "category">; size?: number }) =>
-  report.images[0] ? (
-    <Image source={report.images[0]} style={{ width: size, height: size, borderRadius: size * 0.22, backgroundColor: colors.wash }} contentFit="cover" transition={150} />
-  ) : (
-    <CategoryMark category={report.category} size={size} />
-  )
 
 export const Stars = ({ value, onChange, size = 20 }: { value: number; onChange?: (value: number) => void; size?: number }) => {
   const { t, tn } = useText()
@@ -144,9 +133,11 @@ export const Stars = ({ value, onChange, size = 20 }: { value: number; onChange?
   )
 }
 
-export const Empty = ({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: string }) => (
+export const Empty = ({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: string; action?: ReactNode }) => (
   <View style={styles.empty}>
-    <Icon size={30} color={colors.faint} strokeWidth={1.6} />
+    <View style={styles.emptyIcon}>
+      <Icon size={28} color={colors.muted} strokeWidth={1.8} />
+    </View>
     <Text look="heading" center>
       {title}
     </Text>
@@ -155,6 +146,7 @@ export const Empty = ({ icon: Icon, title, children }: { icon: LucideIcon; title
         {children}
       </Text>
     )}
+    {action}
   </View>
 )
 
@@ -162,18 +154,17 @@ export const Failed = ({ error, retry }: { error: unknown; retry: () => void }) 
   const { t } = useText()
   const isOffline = (error as { code?: string })?.code === "OFFLINE"
   return (
-    <View style={styles.empty}>
-      {createElement(isOffline ? WifiOff : TriangleAlert, { size: 30, color: colors.faint, strokeWidth: 1.6 })}
-      <Text look="heading" center>
-        {t("error.title")}
-      </Text>
-      <Text color={colors.muted} center style={styles.emptyText}>
-        {isOffline ? t("error.OFFLINE") : t("error.FAILED")}
-      </Text>
-      <Button small look="plain" onPress={retry}>
-        {t("retry")}
-      </Button>
-    </View>
+    <Empty
+      icon={isOffline ? WifiOff : TriangleAlert}
+      title={t("error.title")}
+      action={
+        <Button small look="plain" onPress={retry}>
+          {t("retry")}
+        </Button>
+      }
+    >
+      {isOffline ? t("error.OFFLINE") : t("error.FAILED")}
+    </Empty>
   )
 }
 
@@ -186,10 +177,17 @@ export const Skeleton = ({ height, style }: { height: number; style?: StyleProp<
   return <Animated.View style={[styles.skeleton, { height }, pulse, style]} />
 }
 
-export const Loading = ({ count = 3, height = 118 }: { count?: number; height?: number }) => (
+/** The shape of a list while it loads. */
+export const Loading = ({ count = 4 }: { count?: number }) => (
   <View style={styles.loading} accessibilityRole="progressbar">
     {Array.from({ length: count }, (_, index) => (
-      <Skeleton key={index} height={height} />
+      <View key={index} style={styles.loadingRow}>
+        <Skeleton height={62} style={styles.loadingMark} />
+        <View style={styles.loadingText}>
+          <Skeleton height={15} style={{ width: `${82 - (index % 3) * 14}%` }} />
+          <Skeleton height={12} style={{ width: "46%" }} />
+        </View>
+      </View>
     ))}
   </View>
 )
@@ -205,19 +203,24 @@ export const Badge = ({ count, color }: { count: number; color: string }) =>
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  card: { borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.white, padding: 18 },
-  section: { minHeight: 38, flexDirection: "row", alignItems: "center", gap: 8 },
-  sectionAction: { marginRight: -12 },
+  card: { borderRadius: 26, backgroundColor: colors.fill, padding: 20 },
+  section: { gap: 6 },
+  sectionTop: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8 },
+  sectionAction: { marginRight: -8 },
   initials: { alignItems: "center", justifyContent: "center" },
-  online: { position: "absolute", right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.white, backgroundColor: "#1f9d61" },
-  tag: { flexDirection: "row", alignItems: "center", gap: 7 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  mark: { alignItems: "center", justifyContent: "center" },
+  online: { position: "absolute", right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, borderWidth: 2.5, borderColor: colors.white, backgroundColor: "#1f9d61" },
+  tag: { flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  thumb: { alignItems: "center", justifyContent: "center", backgroundColor: colors.fill },
   stars: { flexDirection: "row", gap: 3 },
-  rating: { gap: 8, justifyContent: "center" },
-  empty: { alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 36, paddingHorizontal: 24 },
-  emptyText: { maxWidth: 300, marginBottom: 6 },
-  skeleton: { borderRadius: 16, backgroundColor: "#e6eaec" },
-  loading: { gap: 12 },
-  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: "center", justifyContent: "center" },
+  rating: { gap: 10, justifyContent: "center" },
+  empty: { alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 34, paddingHorizontal: 20 },
+  emptyIcon: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center", marginBottom: 6, backgroundColor: colors.fill },
+  emptyText: { maxWidth: 290, marginBottom: 8 },
+  skeleton: { borderRadius: 10, backgroundColor: "#ebeeef" },
+  loading: { gap: 22, paddingVertical: 10 },
+  loadingRow: { flexDirection: "row", alignItems: "center", gap: 15 },
+  loadingMark: { width: 62, borderRadius: 31 },
+  loadingText: { flex: 1, gap: 9 },
+  badge: { minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, alignItems: "center", justifyContent: "center" },
 })

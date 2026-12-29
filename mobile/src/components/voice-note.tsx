@@ -1,6 +1,6 @@
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio"
-import { Mic, Square } from "lucide-react-native"
-import { useEffect, useState } from "react"
+import { Mic, Square } from "@/components/icons"
+import { useEffect, useEffectEvent, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated"
 import { api } from "@/lib/api"
@@ -23,20 +23,28 @@ const Pulse = () => {
   return <Animated.View style={[styles.pulse, style]} />
 }
 
-const Recorder = ({ onText }: { onText: (text: string) => void }) => {
+type Props = { onText: (text: string) => void; startNow?: boolean }
+
+const Recorder = ({ onText, startNow }: Props) => {
   const { t } = useText()
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY)
   const { isRecording, durationMillis } = useAudioRecorderState(recorder, 500)
   const [isWriting, setIsWriting] = useState(false)
   const seconds = Math.floor(durationMillis / 1000)
 
-  const start = async () => {
+  const record = async () => {
     const { granted } = await AudioModule.requestRecordingPermissionsAsync()
     if (!granted) return toast.error(t("voice.denied"))
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })
     await recorder.prepareToRecordAsync()
     recorder.record({ forDuration: LONGEST })
   }
+
+  const start = () => record().catch((error) => toast.error(explain(error)))
+  const startSoon = useEffectEvent(start)
+  useEffect(() => {
+    if (startNow) startSoon()
+  }, [startNow])
 
   const finish = async () => {
     setIsWriting(true)
@@ -58,14 +66,14 @@ const Recorder = ({ onText }: { onText: (text: string) => void }) => {
 
   if (isWriting) {
     return (
-      <Button small look="plain" busy>
+      <Button small look="light" busy>
         {t("voice.working")}
       </Button>
     )
   }
   if (!isRecording) {
     return (
-      <Button small look="plain" icon={Mic} onPress={() => start().catch((error) => toast.error(explain(error)))} style={styles.start}>
+      <Button small look="light" icon={Mic} onPress={start}>
         {t("voice.record")}
       </Button>
     )
@@ -76,7 +84,7 @@ const Recorder = ({ onText }: { onText: (text: string) => void }) => {
       <Text look="label">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
       </Text>
-      <Button small look="plain" icon={Square} onPress={finish}>
+      <Button small look="light" icon={Square} onPress={finish}>
         {t("voice.stop")}
       </Button>
     </View>
@@ -84,10 +92,9 @@ const Recorder = ({ onText }: { onText: (text: string) => void }) => {
 }
 
 /** Only there when the server can turn speech into text. */
-export const VoiceNote = (props: { onText: (text: string) => void }) => (useConfig()?.voiceNotes ? <Recorder {...props} /> : null)
+export const VoiceNote = (props: Props) => (useConfig()?.voiceNotes ? <Recorder {...props} /> : null)
 
 const styles = StyleSheet.create({
-  start: { alignSelf: "flex-start" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  pulse: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
+  pulse: { width: 11, height: 11, borderRadius: 6, marginLeft: 6, backgroundColor: colors.danger },
 })

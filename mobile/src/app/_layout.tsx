@@ -1,16 +1,11 @@
-import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
-import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium"
-import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
-import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister"
 import { QueryClient, focusManager } from "@tanstack/react-query"
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client"
-import { useFonts } from "expo-font"
 import { type ErrorBoundaryProps, Stack } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
-import { TriangleAlert } from "lucide-react-native"
+import { TriangleAlert } from "@/components/icons"
 import { useEffect, useState } from "react"
 import { AppState, StyleSheet, View } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
@@ -19,6 +14,7 @@ import { Empty } from "@/components/bits"
 import { Button } from "@/components/button"
 import { Toasts } from "@/components/toast"
 import { ApiError } from "@/lib/api"
+import { useAppFonts } from "@/lib/fonts"
 import { loadLocale, useText } from "@/lib/i18n"
 import { LiveProvider } from "@/lib/live"
 import { watchNetwork } from "@/lib/network"
@@ -68,7 +64,7 @@ const Pages = () => {
   }, [isReady])
   if (!isReady) return null
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper }, animation: "ios_from_right" }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.white }, animation: "ios_from_right" }}>
       <Stack.Protected guard={!me}>
         <Stack.Screen name="(auth)" options={{ animation: "fade" }} />
       </Stack.Protected>
@@ -90,16 +86,16 @@ const Pages = () => {
 }
 
 export default function RootLayout() {
-  const [hasFonts, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
+  const hasFonts = useAppFonts()
   const [hasLocale, setHasLocale] = useState(false)
   useEffect(() => {
     loadLocale().finally(() => setHasLocale(true))
   }, [])
-  if ((!hasFonts && !fontError) || !hasLocale) return null
+  if (!hasFonts || !hasLocale) return null
   return (
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
-        <PersistQueryClientProvider client={client} persistOptions={{ persister, maxAge: WEEK, buster: "2" }}>
+        <PersistQueryClientProvider client={client} persistOptions={{ persister, maxAge: WEEK, buster: "3" }}>
           <SessionProvider>
             <LiveProvider>
               <StatusBar style="dark" />
@@ -114,6 +110,6 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.paper },
-  crash: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: colors.paper },
+  root: { flex: 1, backgroundColor: colors.white },
+  crash: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: colors.white },
 })

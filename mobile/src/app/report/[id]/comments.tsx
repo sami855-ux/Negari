@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router"
-import { Lock, MessageSquare } from "lucide-react-native"
+import { Lock, MessageSquare } from "@/components/icons"
 import { useRef, useState } from "react"
 import { FlatList, StyleSheet, View } from "react-native"
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated"
@@ -11,9 +11,10 @@ import { Text } from "@/components/text"
 import { ago } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
 import { useText } from "@/lib/i18n"
+import { useReport } from "@/lib/reports"
 import { useMe } from "@/lib/session"
 import { colors } from "@/lib/theme"
-import type { Comment, Report } from "@/lib/types"
+import type { Comment } from "@/lib/types"
 
 const Row = ({ comment }: { comment: Comment }) => {
   const { t } = useText()
@@ -21,7 +22,7 @@ const Row = ({ comment }: { comment: Comment }) => {
   const role = author ? t(`role.${author.role}`) : t("role.CITIZEN")
   return (
     <Animated.View entering={FadeInDown.duration(220)} layout={LinearTransition.duration(180)} style={styles.row}>
-      <Avatar person={author} size={36} />
+      <Avatar person={author} size={42} />
       <View style={styles.text}>
         <View style={styles.names}>
           <Text look="label">{isMine ? t("you") : (author?.username ?? t("detail.anonymous"))}</Text>
@@ -48,7 +49,7 @@ export default function CommentsPage() {
   const me = useMe()
   const { id } = useLocalSearchParams<{ id: string }>()
   const list = useRef<FlatList<Comment>>(null)
-  const report = useGet<Report>(`/reports/${id}`).data
+  const report = useReport(id).data
   const { data, error, refetch } = useGet<Comment[]>(`/reports/${id}/comments`)
   const [body, setBody] = useState("")
   const [isInternal, setIsInternal] = useState(false)
@@ -87,7 +88,7 @@ export default function CommentsPage() {
           ) : error ? (
             <Failed error={error} retry={refetch} />
           ) : (
-            <Loading count={3} height={64} />
+            <Loading count={3} />
           )
         }
       />
@@ -103,10 +104,10 @@ export default function CommentsPage() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  list: { width: "100%", maxWidth: 720, alignSelf: "center", gap: 20, paddingHorizontal: 20, paddingVertical: 14, flexGrow: 1 },
+  page: { flex: 1, backgroundColor: colors.white },
+  list: { width: "100%", maxWidth: 720, alignSelf: "center", gap: 24, paddingHorizontal: 20, paddingVertical: 14, flexGrow: 1 },
   title: { marginBottom: 2 },
-  row: { flexDirection: "row", gap: 12 },
+  row: { flexDirection: "row", gap: 14 },
   text: { flex: 1, gap: 3 },
   names: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 },
   internal: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },

@@ -1,12 +1,11 @@
 import { router } from "expo-router"
-import { Bell, CheckCheck, CircleCheck, ClipboardList, Inbox, type LucideIcon, MessageCircle, MessageCirclePlus, MessagesSquare, Megaphone, RotateCcw, Star, TriangleAlert, UserRoundCheck } from "lucide-react-native"
-import { useState } from "react"
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native"
-import Animated, { FadeIn } from "react-native-reanimated"
+import { Bell, CheckCheck, CircleCheck, ClipboardList, Inbox, type LucideIcon, MessageCircle, MessageCirclePlus, MessagesSquare, Megaphone, RotateCcw, Star, TriangleAlert, UserRoundCheck } from "@/components/icons"
+import { type ReactElement, useState } from "react"
+import { FlatList, StyleSheet, View } from "react-native"
 import { Avatar, Badge, Empty, Failed, Loading } from "@/components/bits"
 import { IconButton } from "@/components/button"
 import { Press } from "@/components/press"
-import { OfflineBar, TabHeader } from "@/components/screen"
+import { OfflineBar, TabFrame, TabTitle, useTabPage } from "@/components/screen"
 import { Text } from "@/components/text"
 import { api } from "@/lib/api"
 import { ago } from "@/lib/format"
@@ -46,8 +45,8 @@ const NoticeRow = ({ notice }: { notice: Notice }) => {
   }
   return (
     <Press depth={0.985} onPress={open} style={styles.row}>
-      <View style={[styles.icon, { backgroundColor: notice.isRead ? colors.wash : tone.soft }]}>
-        <Icon size={20} color={notice.isRead ? colors.muted : tone.base} />
+      <View style={[styles.icon, { backgroundColor: notice.isRead ? colors.fill : tone.soft }]}>
+        <Icon size={22} color={notice.isRead ? colors.muted : tone.base} />
       </View>
       <View style={styles.text}>
         <View style={styles.line}>
@@ -67,21 +66,19 @@ const NoticeRow = ({ notice }: { notice: Notice }) => {
   )
 }
 
-const Notices = () => {
+const Notices = ({ head }: { head: ReactElement }) => {
   const { t } = useText()
-  const tone = useTone()
   const { rows, error, refetch, more } = usePages<Notice>("/notifications?pageSize=30")
-  const pull = usePull(refetch)
+  const page = useTabPage(usePull(refetch))
   return (
     <FlatList
+      {...page}
+      ListHeaderComponent={head}
       data={rows}
       keyExtractor={({ id }) => id}
       renderItem={({ item }) => <NoticeRow notice={item} />}
       onEndReached={more}
       onEndReachedThreshold={0.5}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl {...pull} tintColor={tone.base} colors={[tone.base]} />}
-      contentContainerStyle={styles.list}
       ListEmptyComponent={
         rows ? (
           <Empty icon={Bell} title={t("inbox.empty")}>
@@ -90,7 +87,7 @@ const Notices = () => {
         ) : error ? (
           <Failed error={error} retry={refetch} />
         ) : (
-          <Loading count={5} height={64} />
+          <Loading count={5} />
         )
       }
     />
@@ -104,7 +101,7 @@ const ChatRow = ({ chat }: { chat: Conversation }) => {
   const text = last.text ?? t("inbox.photo")
   return (
     <Press depth={0.985} onPress={() => router.push({ pathname: "/chat/[id]", params: { id: chat.with.id } })} style={styles.row}>
-      <Avatar person={chat.with} size={46} online={chat.with.isOnline} />
+      <Avatar person={chat.with} size={54} online={chat.with.isOnline} />
       <View style={styles.text}>
         <View style={styles.line}>
           <Text look="strong" style={styles.grow} numberOfLines={1}>
@@ -125,19 +122,17 @@ const ChatRow = ({ chat }: { chat: Conversation }) => {
   )
 }
 
-const Chats = () => {
+const Chats = ({ head }: { head: ReactElement }) => {
   const { t } = useText()
-  const tone = useTone()
   const { data, error, refetch } = useGet<Conversation[]>("/messages")
-  const pull = usePull(refetch)
+  const page = useTabPage(usePull(refetch))
   return (
     <FlatList
+      {...page}
+      ListHeaderComponent={head}
       data={data}
       keyExtractor={({ id }) => id}
       renderItem={({ item }) => <ChatRow chat={item} />}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl {...pull} tintColor={tone.base} colors={[tone.base]} />}
-      contentContainerStyle={styles.list}
       ListEmptyComponent={
         data ? (
           <Empty icon={Inbox} title={t("inbox.noMessages")}>
@@ -146,7 +141,7 @@ const Chats = () => {
         ) : error ? (
           <Failed error={error} retry={refetch} />
         ) : (
-          <Loading count={5} height={64} />
+          <Loading count={5} />
         )
       }
     />
@@ -156,55 +151,53 @@ const Chats = () => {
 const Tab = ({ label, count, isOn, onPress }: { label: string; count: number; isOn: boolean; onPress: () => void }) => {
   const tone = useTone()
   return (
-    <Press onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: isOn }} style={[styles.tab, isOn && styles.tabOn]}>
-      <Text look="label" color={isOn ? colors.ink : colors.muted}>
+    <Press onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: isOn }} style={[styles.tab, isOn && { backgroundColor: tone.base }]}>
+      <Text look="label" color={isOn ? colors.white : colors.ink}>
         {label}
       </Text>
-      <Badge count={count} color={tone.base} />
+      {count > 0 && (
+        <Text look="label" color={isOn ? "rgba(255, 255, 255, 0.8)" : tone.base}>
+          {count}
+        </Text>
+      )}
     </Press>
   )
 }
 
 export default function InboxPage() {
   const { t } = useText()
-  const tone = useTone()
   const [tab, setTab] = useState<"notices" | "chats">("notices")
   const { notices, messages } = useUnread()
   const readAll = useSend({ refresh: ["/notifications"] })
-
-  return (
-    <View style={styles.page}>
-      <TabHeader
+  const head = (
+    <View style={styles.head}>
+      <TabTitle
         title={t("tab.inbox")}
         right={
           tab === "chats" ? (
-            <IconButton icon={MessageCirclePlus} label={t("inbox.newMessage")} color={tone.base} onPress={() => router.push("/chat/new")} />
+            <IconButton look="fill" icon={MessageCirclePlus} label={t("inbox.newMessage")} onPress={() => router.push("/chat/new")} />
           ) : notices ? (
-            <IconButton icon={CheckCheck} label={t("inbox.readAll")} color={tone.base} onPress={() => readAll.send({ path: "/notifications/read-all" })} />
+            <IconButton look="fill" icon={CheckCheck} label={t("inbox.readAll")} onPress={() => readAll.send({ path: "/notifications/read-all" })} />
           ) : null
         }
       />
+      <OfflineBar />
       <View style={styles.tabs} accessibilityRole="tablist">
         <Tab isOn={tab === "notices"} onPress={() => setTab("notices")} label={t("inbox.notifications")} count={notices} />
         <Tab isOn={tab === "chats"} onPress={() => setTab("chats")} label={t("inbox.messages")} count={messages} />
       </View>
-      <OfflineBar />
-      <Animated.View key={tab} entering={FadeIn.duration(180)} style={styles.grow}>
-        {tab === "notices" ? <Notices /> : <Chats />}
-      </Animated.View>
     </View>
   )
+  return <TabFrame>{tab === "notices" ? <Notices head={head} /> : <Chats head={head} />}</TabFrame>
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  tabs: { flexDirection: "row", marginHorizontal: 20, marginBottom: 6, padding: 4, borderRadius: 14, backgroundColor: "#e7ebed" },
-  tab: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 11 },
-  tabOn: { backgroundColor: colors.white, boxShadow: "0 1px 3px rgba(20, 24, 27, 0.12)" },
-  list: { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: 20, paddingTop: 6, paddingBottom: 28, flexGrow: 1 },
-  row: { flexDirection: "row", alignItems: "center", gap: 13, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.line },
-  icon: { width: 44, height: 44, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  head: { gap: 18, paddingBottom: 12 },
+  tabs: { flexDirection: "row", gap: 8 },
+  tab: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 18, borderRadius: 21, backgroundColor: colors.fill },
+  row: { flexDirection: "row", alignItems: "center", gap: 15, paddingVertical: 12 },
+  icon: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 10 },
   dot: { width: 9, height: 9, borderRadius: 5 },

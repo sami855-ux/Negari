@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
-import { Card } from "@/components/bits"
+import { Section } from "@/components/bits"
 import { Button } from "@/components/button"
 import { Field, PasswordField } from "@/components/field"
 import { Screen } from "@/components/screen"
@@ -22,12 +22,12 @@ const Name = () => {
   const [username, setUsername] = useState(me.username)
   const { send, isPending, fields } = useSend<Me>({ done: t("saved"), onDone: update })
   return (
-    <Card style={styles.card}>
+    <View style={styles.part}>
       <Field label={t("auth.name")} value={username} onChangeText={setUsername} autoComplete="name" maxLength={60} error={fields.username} hint={me.email ?? t("account.telegram")} />
-      <Button small busy={isPending} disabled={!username.trim() || username.trim() === me.username} onPress={() => send({ path: "/me", method: "PATCH", body: { username } })} style={styles.end}>
+      <Button look="plain" busy={isPending} disabled={!username.trim() || username.trim() === me.username} onPress={() => send({ path: "/me", method: "PATCH", body: { username } })}>
         {t("save")}
       </Button>
-    </Card>
+    </View>
   )
 }
 
@@ -43,8 +43,7 @@ const Password = () => {
     },
   })
   return (
-    <Card style={styles.card}>
-      <Text look="heading">{t("account.passwordTitle")}</Text>
+    <Section title={t("account.passwordTitle")} style={styles.part}>
       <PasswordField
         label={t("account.current")}
         hint={t("account.currentHint")}
@@ -62,15 +61,14 @@ const Password = () => {
         error={fields.password}
       />
       <Button
-        small
+        look="plain"
         busy={isPending}
         disabled={values.password.length < 8}
         onPress={() => send({ path: "/me/password", method: "PUT", body: { ...values, currentPassword: values.currentPassword || undefined } })}
-        style={styles.end}
       >
         {t("account.change")}
       </Button>
-    </Card>
+    </Section>
   )
 }
 
@@ -87,12 +85,9 @@ const Close = () => {
     },
   })
   return (
-    <Card style={styles.card}>
-      <View style={styles.text}>
-        <Text look="heading">{t("account.close")}</Text>
-        <Text color={colors.muted}>{t("account.closeHint")}</Text>
-      </View>
-      <Button small look="plain" onPress={() => setIsOpen(true)} style={styles.end}>
+    <Section title={t("account.close")} style={styles.part}>
+      <Text color={colors.muted}>{t("account.closeHint")}</Text>
+      <Button look="plain" onPress={() => setIsOpen(true)}>
         {t("account.close")}
       </Button>
       <Confirm
@@ -113,7 +108,7 @@ const Close = () => {
           error={fields.currentPassword}
         />
       </Confirm>
-    </Card>
+    </Section>
   )
 }
 
@@ -129,7 +124,5 @@ export default function AccountPage() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 16 },
-  end: { alignSelf: "flex-end" },
-  text: { gap: 4 },
+  part: { gap: 14, paddingBottom: 12 },
 })

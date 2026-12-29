@@ -6,12 +6,13 @@ import type { Spot } from "./types"
 
 export const useLocate = (onFound: (spot: Spot) => void) => {
   const [isFinding, setIsFinding] = useState(false)
-  const locate = async () => {
+  /** Quiet when nobody asked for it, so a refused permission is no problem to report. */
+  const locate = async ({ quiet = false } = {}) => {
     setIsFinding(true)
     try {
       onFound(await findMe())
     } catch (error) {
-      toast.info(t(error instanceof LocationError ? error.text : "location.failed"))
+      if (!quiet) toast.info(t(error instanceof LocationError ? error.text : "location.failed"))
     } finally {
       setIsFinding(false)
     }

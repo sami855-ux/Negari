@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react-native"
+import type { LucideIcon } from "./icons"
 import type { ReactNode } from "react"
 import { Modal, Pressable, StyleSheet, View } from "react-native"
 import Animated, { FadeIn, SlideInDown } from "react-native-reanimated"
@@ -17,10 +17,10 @@ export const Sheet = ({ open, onClose, title, hint, children }: SheetProps) => {
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.place}>
-        <Animated.View entering={FadeIn.duration(180)} style={StyleSheet.absoluteFill}>
+        <Animated.View entering={FadeIn.duration(140)} style={StyleSheet.absoluteFill}>
           <Pressable style={styles.shade} onPress={onClose} accessibilityLabel={t("close")} />
         </Animated.View>
-        <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: bottom + 18 }]} accessibilityViewIsModal>
+        <Animated.View entering={SlideInDown.duration(220)} style={[styles.sheet, { marginBottom: Math.max(bottom, 10) }]} accessibilityViewIsModal>
           {title && (
             <View style={styles.head}>
               <Text look="heading">{title}</Text>
@@ -34,10 +34,14 @@ export const Sheet = ({ open, onClose, title, hint, children }: SheetProps) => {
   )
 }
 
-export const SheetItem = ({ icon: Icon, children, onPress, danger, checked }: { icon?: LucideIcon; children: string; onPress: () => void; danger?: boolean; checked?: boolean }) => (
-  <Press onPress={onPress} style={styles.item} accessibilityState={{ selected: checked }}>
-    {Icon && <Icon size={21} color={danger ? colors.danger : colors.ink} />}
-    <Text look="strong" color={danger ? colors.danger : colors.ink}>
+export const SheetItem = ({ icon: Icon, children, onPress, danger }: { icon?: LucideIcon; children: string; onPress: () => void; danger?: boolean }) => (
+  <Press depth={0.985} onPress={onPress} style={styles.item}>
+    {Icon && (
+      <View style={[styles.icon, danger && { backgroundColor: colors.dangerSoft }]}>
+        <Icon size={20} color={danger ? colors.danger : colors.ink} />
+      </View>
+    )}
+    <Text look="strong" color={danger ? colors.danger : colors.ink} style={styles.grow}>
       {children}
     </Text>
   </Press>
@@ -51,10 +55,10 @@ export const Confirm = ({ action, onConfirm, busy, danger, children, ...sheet }:
     <Sheet {...sheet}>
       {children}
       <View style={styles.buttons}>
-        <Button look="plain" onPress={sheet.onClose} style={styles.half}>
+        <Button look="plain" onPress={sheet.onClose} style={styles.grow}>
           {t("cancel")}
         </Button>
-        <Button look={danger ? "danger" : "primary"} busy={busy} onPress={onConfirm} style={styles.half}>
+        <Button look={danger ? "danger" : "primary"} busy={busy} onPress={onConfirm} style={styles.grow}>
           {action}
         </Button>
       </View>
@@ -64,10 +68,11 @@ export const Confirm = ({ action, onConfirm, busy, danger, children, ...sheet }:
 
 const styles = StyleSheet.create({
   place: { flex: 1, justifyContent: "flex-end" },
-  shade: { flex: 1, backgroundColor: "rgba(20, 24, 27, 0.42)" },
-  sheet: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 14, paddingTop: 22, paddingHorizontal: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.white },
-  head: { gap: 5, marginBottom: 2 },
-  item: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 4 },
+  grow: { flex: 1 },
+  shade: { flex: 1, backgroundColor: "rgba(15, 18, 20, 0.45)" },
+  sheet: { width: "auto", maxWidth: 520, alignSelf: "center", minWidth: "94%", gap: 16, marginHorizontal: 10, padding: 22, borderRadius: 32, backgroundColor: colors.white },
+  head: { gap: 5 },
+  item: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 14 },
+  icon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.fill },
   buttons: { flexDirection: "row", gap: 10, marginTop: 4 },
-  half: { flex: 1 },
 })

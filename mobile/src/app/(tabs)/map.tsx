@@ -1,20 +1,21 @@
 import { useIsFocused } from "expo-router"
-import { LocateFixed } from "lucide-react-native"
+import { LocateFixed } from "@/components/icons"
 import { useEffect, useMemo, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeInDown, FadeOutDown, LinearTransition } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useDock } from "@/components/dock"
 import { IconButton } from "@/components/button"
 import { Chips } from "@/components/chips"
 import { type Focus, Map, pointOf } from "@/components/map"
-import { ReportCard } from "@/components/report-card"
+import { ReportRow } from "@/components/report-row"
 import { OfflineBar } from "@/components/screen"
 import { Text } from "@/components/text"
 import { useList } from "@/lib/hooks"
 import { type Key, useText } from "@/lib/i18n"
 import { lastSpot } from "@/lib/location"
 import { useMe } from "@/lib/session"
-import { colors } from "@/lib/theme"
+import { colors, float } from "@/lib/theme"
 import type { Report, Spot, Status } from "@/lib/types"
 import { useLocate } from "@/lib/use-locate"
 
@@ -30,6 +31,7 @@ export default function MapPage() {
   const { t } = useText()
   const { role } = useMe()
   const { top } = useSafeAreaInsets()
+  const bottom = useDock()
   const isFocused = useIsFocused()
   const [filter, setFilter] = useState("all")
   const [chosen, setChosen] = useState<string | null>(null)
@@ -59,7 +61,8 @@ export default function MapPage() {
       <View style={[styles.top, { paddingTop: top + 10 }]} pointerEvents="box-none">
         <OfflineBar />
         <Chips
-          inset={0}
+          floating
+          inset={16}
           value={filter}
           onChange={(key) => {
             setFilter(key)
@@ -73,13 +76,13 @@ export default function MapPage() {
           </View>
         )}
       </View>
-      <View style={styles.bottom} pointerEvents="box-none">
+      <View style={[styles.bottom, { bottom: bottom - 8 }]} pointerEvents="box-none">
         <Animated.View layout={LinearTransition.duration(200)} style={styles.locate}>
-          <IconButton icon={LocateFixed} label={t("location.mine")} onPress={locate} disabled={isFinding} style={styles.button} />
+          <IconButton look="float" icon={LocateFixed} label={t("location.mine")} onPress={() => locate()} disabled={isFinding} style={styles.button} />
         </Animated.View>
         {picked && (
-          <Animated.View key={picked.id} entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(140)}>
-            <ReportCard report={picked} />
+          <Animated.View key={picked.id} entering={FadeInDown.duration(180)} exiting={FadeOutDown.duration(120)} style={styles.picked}>
+            <ReportRow report={picked} />
           </Animated.View>
         )}
       </View>
@@ -89,9 +92,10 @@ export default function MapPage() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#eceff0" },
-  top: { position: "absolute", top: 0, left: 14, right: 14, gap: 10 },
-  empty: { alignSelf: "center", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
-  bottom: { position: "absolute", left: 14, right: 14, bottom: 30, gap: 12, maxWidth: 560 },
+  top: { position: "absolute", top: 0, left: 16, right: 16 },
+  empty: { alignSelf: "center", paddingHorizontal: 18, paddingVertical: 11, borderRadius: 22, backgroundColor: colors.white, boxShadow: float },
+  bottom: { position: "absolute", left: 16, right: 16, gap: 12, maxWidth: 560 },
   locate: { alignSelf: "flex-end" },
-  button: { width: 48, height: 48, borderRadius: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  button: { width: 52, height: 52, borderRadius: 26 },
+  picked: { paddingHorizontal: 14, borderRadius: 32, backgroundColor: colors.white, boxShadow: float },
 })

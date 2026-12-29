@@ -32,7 +32,7 @@ export const LanguageSwitch = ({ onChange }: { onChange?: (locale: Locale) => vo
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: "row", padding: 3, borderRadius: 11, backgroundColor: "#e7ebed" },
-  option: { minHeight: 34, justifyContent: "center", paddingHorizontal: 13, borderRadius: 9 },
-  on: { backgroundColor: colors.white, boxShadow: "0 1px 3px rgba(20, 24, 27, 0.12)" },
+  box: { flexDirection: "row", padding: 4, borderRadius: 22, backgroundColor: colors.fill },
+  option: { minHeight: 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 18 },
+  on: { backgroundColor: colors.white },
 })

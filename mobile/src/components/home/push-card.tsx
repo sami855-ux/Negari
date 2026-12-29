@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { BellRing } from "lucide-react-native"
+import { BellRing } from "@/components/icons"
 import { useEffect, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import Animated, { FadeOut, LinearTransition } from "react-native-reanimated"
@@ -30,7 +30,7 @@ export const PushCard = () => {
   return (
     <Animated.View exiting={FadeOut.duration(150)} layout={LinearTransition} style={styles.card}>
       <View style={styles.row}>
-        <BellRing size={22} color={tone.base} />
+        <BellRing size={22} color={tone.base} strokeWidth={2.1} />
         <View style={styles.text}>
           <Text look="strong">{t("push.title")}</Text>
           <Text look="small" color={colors.muted}>
@@ -57,7 +57,7 @@ export const PushCard = () => {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.white },
+  card: { gap: 14, padding: 20, borderRadius: 28, backgroundColor: colors.fill },
   row: { flexDirection: "row", gap: 13 },
   text: { flex: 1, gap: 3 },
   buttons: { flexDirection: "row", justifyContent: "flex-end", gap: 6 },

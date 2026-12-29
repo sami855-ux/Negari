@@ -1,5 +1,5 @@
 import { router } from "expo-router"
-import { ChevronRight, CloudUpload } from "lucide-react-native"
+import { ChevronRight, CloudUpload } from "@/components/icons"
 import { StyleSheet, View } from "react-native"
 import { useText } from "@/lib/i18n"
 import { useOutbox } from "@/lib/outbox"
@@ -14,7 +14,7 @@ export const OutboxCard = () => {
   const isStuck = items.some(({ problem }) => problem)
   return (
     <Press onPress={() => router.push("/outbox")} style={styles.card}>
-      <CloudUpload size={22} color={isStuck ? colors.danger : colors.muted} />
+      <CloudUpload size={22} color={isStuck ? colors.danger : colors.ink} />
       <View style={styles.text}>
         <Text look="strong">
           {t("offline.title")} ({items.length})
@@ -29,6 +29,6 @@ export const OutboxCard = () => {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 13, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.white },
+  card: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16, paddingHorizontal: 20, borderRadius: 26, backgroundColor: colors.fill },
   text: { flex: 1, gap: 2 },
 })

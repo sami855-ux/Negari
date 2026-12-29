@@ -1,12 +1,12 @@
 import { router } from "expo-router"
-import { ClipboardList, Plus } from "lucide-react-native"
+import { ClipboardList, Plus } from "@/components/icons"
 import { useState } from "react"
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native"
 import { Empty, Failed, Loading } from "@/components/bits"
 import { IconButton } from "@/components/button"
 import { Chips } from "@/components/chips"
 import { SearchField } from "@/components/field"
-import { ReportCard } from "@/components/report-card"
+import { ReportRow } from "@/components/report-row"
 import { Header, OfflineBar } from "@/components/screen"
 import { query } from "@/lib/api"
 import { useDebounced, usePages, usePull } from "@/lib/hooks"
@@ -32,23 +32,24 @@ export default function MyReports() {
   const isFiltered = filter !== "all" || search !== ""
   return (
     <View style={styles.page}>
-      <Header title={t("reports.mine")} right={<IconButton icon={Plus} label={t("home.report")} color={tone.base} size={25} onPress={() => router.push("/report/new")} />} />
+      <Header title={t("reports.mine")} right={<IconButton look="fill" icon={Plus} label={t("home.report")} onPress={() => router.push("/report/new")} />} />
       <OfflineBar />
       <FlatList
         data={rows}
         keyExtractor={({ id }) => id}
-        renderItem={({ item }) => <ReportCard report={item} />}
+        renderItem={({ item }) => <ReportRow report={item} />}
         onEndReached={more}
         onEndReachedThreshold={0.6}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl {...pull} tintColor={tone.base} colors={[tone.base]} />}
         contentContainerStyle={styles.list}
+        ListHeaderComponentStyle={styles.tools}
         ListHeaderComponent={
-          <View style={styles.tools}>
+          <>
             <SearchField value={q} onChangeText={setQ} placeholder={t("reports.search")} />
             <Chips value={filter} onChange={setFilter} options={Object.entries(FILTERS).map(([key, { name }]) => ({ key, name: t(name) }))} />
-          </View>
+          </>
         }
         ListEmptyComponent={
           rows ? (
@@ -58,7 +59,7 @@ export default function MyReports() {
           ) : error ? (
             <Failed error={error} retry={refetch} />
           ) : (
-            <Loading count={4} height={136} />
+            <Loading />
           )
         }
       />
@@ -67,7 +68,7 @@ export default function MyReports() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  list: { width: "100%", maxWidth: 720, alignSelf: "center", gap: 11, paddingHorizontal: 20, paddingBottom: 32 },
-  tools: { gap: 13, paddingTop: 4, paddingBottom: 6 },
+  page: { flex: 1, backgroundColor: colors.white },
+  list: { width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 32 },
+  tools: { gap: 14, paddingTop: 6, paddingBottom: 10 },
 })
