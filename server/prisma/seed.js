@@ -72,43 +72,46 @@ if (SEED_DEMO === "true") {
   const categories = Object.fromEntries((await prisma.reportCategory.findMany()).map(({ name, id }) => [name, id]))
   const areas = { bole: [bole, 0], kirkos: [kirkos, 1], arada: [arada, 2] }
 
-  // status, hours since it was sent, hours it took, stars
+  // title, description, category, area, place, severity, status, hours since it was sent, hours it took, address
   const REPORTS = [
     ["Deep pothole near Edna Mall", "The hole is in the right lane and cars swerve into the bus stop to avoid it.", "Roads", "bole", 8.9975, 38.7868, "HIGH", "IN_PROGRESS", 40, 0, "Bole Medhanialem Road"],
-    ["Open manhole on the school route", "The cover has been missing since Sunday. Children walk past it every morning.", "Public safety", "bole", 8.9931, 38.7955, "CRITICAL", "VERIFIED", 9, 0, "Behind Bole Secondary School"],
+    ["Open manhole on the school route", "The cover has been missing since Sunday. Children walk past it every morning.", "Public safety", "bole", 8.9931, 38.7955, "CRITICAL", "VERIFIED", 9, 0, "Behind Bole Secondary School", { worker: "Abebe Worku" }],
     ["Street lights out along Cameroon Street", "Six lamps in a row are off, so the whole street is dark after seven.", "Street lights", "bole", 9.0058, 38.7991, "MEDIUM", "PENDING", 5, 0, "Cameroon Street"],
     ["Rubbish not collected for two weeks", "The bins are full and bags are piling up on the pavement.", "Waste", "bole", 9.0012, 38.7742, "MEDIUM", "PENDING", 2, 0, "Near Atlas Hotel"],
     ["Water pipe leaking onto the road", "Clean water has been running down the hill since yesterday afternoon.", "Water and drainage", "bole", 8.9889, 38.7893, "HIGH", "VERIFIED", 96, 0, "Rwanda Street"],
     ["Broken paving outside the clinic", "People in wheelchairs can't reach the entrance.", "Roads", "bole", 9.0102, 38.7811, "MEDIUM", "NEEDS_MORE_INFO", 30, 0, "Haya Hulet"],
-    ["Fallen tree blocks the footpath", "It came down in the wind and covers the whole path.", "Parks and trees", "bole", 8.9861, 38.8012, "MEDIUM", "RESOLVED", 220, 31, "Bole Bulbula", 5],
-    ["Blocked drain floods the junction", "Every time it rains the water reaches the shop doors.", "Water and drainage", "bole", 9.0133, 38.7902, "HIGH", "RESOLVED", 400, 52, "Megenagna", 4],
-    ["Loose electric wire over the market", "The wire hangs low enough to touch.", "Electricity", "bole", 8.9998, 38.7702, "CRITICAL", "RESOLVED", 510, 8, "Shola", 5],
-    ["Pothole after the roundabout", "Fixed once in October but it opened again.", "Roads", "bole", 9.0041, 38.7848, "MEDIUM", "RESOLVED", 640, 90, "Bole Roundabout", 3],
+    ["Fallen tree blocks the footpath", "It came down in the wind and covers the whole path.", "Parks and trees", "bole", 8.9861, 38.8012, "MEDIUM", "RESOLVED", 220, 31, "Bole Bulbula", { stars: 5, comment: "Gone the next day. Thank you." }],
+    ["Blocked drain floods the junction", "Every time it rains the water reaches the shop doors.", "Water and drainage", "bole", 9.0133, 38.7902, "HIGH", "RESOLVED", 400, 52, "Megenagna", { stars: 4, comment: "It rained yesterday and the junction stayed dry." }],
+    ["Loose electric wire over the market", "The wire hangs low enough to touch.", "Electricity", "bole", 8.9998, 38.7702, "CRITICAL", "RESOLVED", 510, 8, "Shola", { stars: 5, comment: "They came the same evening." }],
+    ["Pothole after the roundabout", "Fixed once in October but it opened again.", "Roads", "bole", 9.0041, 38.7848, "MEDIUM", "RESOLVED", 640, 90, "Bole Roundabout", { stars: 3, comment: "It took longer than I hoped." }],
     ["Dumped building rubble", "A truck left rubble across half of the side street.", "Waste", "kirkos", 9.0051, 38.7512, "MEDIUM", "IN_PROGRESS", 60, 0, "Kazanchis"],
     ["Traffic light stuck on red", "Drivers have started to ignore it.", "Public safety", "kirkos", 9.0102, 38.7478, "HIGH", "PENDING", 3, 0, "Meskel Square"],
-    ["Sewage smell by the bus stop", "The drain cover is cracked and it is getting worse.", "Water and drainage", "kirkos", 8.9958, 38.7419, "HIGH", "RESOLVED", 300, 44, "Gotera", 4],
+    ["Sewage smell by the bus stop", "The drain cover is cracked and it is getting worse.", "Water and drainage", "kirkos", 8.9958, 38.7419, "HIGH", "RESOLVED", 300, 44, "Gotera", { stars: 4, comment: "Much better. The new cover sits firmly." }],
     ["Lamp post leaning over the pavement", "It moved after a car hit it last night.", "Street lights", "arada", 9.0352, 38.7528, "HIGH", "VERIFIED", 20, 0, "Piassa"],
-    ["Stairs without a railing", "Two people slipped here this week.", "Public safety", "arada", 9.0398, 38.7621, "MEDIUM", "RESOLVED", 700, 130, "Arat Kilo", 4],
+    ["Stairs without a railing", "Two people slipped here this week.", "Public safety", "arada", 9.0398, 38.7621, "MEDIUM", "RESOLVED", 700, 130, "Arat Kilo", { stars: 4, comment: "Solid railing on both sides now." }],
     ["Full bins behind the market", "Dogs have opened the bags.", "Waste", "arada", 9.0334, 38.7489, "LOW", "REJECTED", 110, 0, "Piassa"],
+    ["Bus shelter roof has come loose", "One corner lifts when it is windy.", "Public safety", "bole", 8.9952, 38.7785, "MEDIUM", "VERIFIED", 26, 0, "Friendship Square", { worker: "Abebe Worku" }],
+    ["Traffic sign knocked over", "The stop sign lies on the pavement and nobody slows down.", "Roads", "bole", 9.0077, 38.7939, "HIGH", "IN_PROGRESS", 18, 0, "Gerji Road", { worker: "Rahel Tesfaye" }],
   ]
 
   for (const [index, row] of REPORTS.entries()) {
-    const [title, description, category, area, latitude, longitude, severity, status, sent, took, address, stars] = row
+    const [title, description, category, area, latitude, longitude, severity, status, sent, took, address, { stars, comment, worker: name } = {}] = row
     const [zone, officerIndex] = areas[area]
     const officer = officers[officerIndex]
-    const worker = workers.find(({ regionId }) => regionId === zone.id)
+    const worker = workers.find(({ username, regionId }) => (name ? username === name : regionId === zone.id))
     const reporter = citizens[index % citizens.length]
     const at = ago(sent)
     const later = (hours) => new Date(at.getTime() + hours * HOUR)
     const isPast = (...names) => names.includes(status)
     const verified = isPast("VERIFIED", "IN_PROGRESS", "RESOLVED")
-    const assigned = isPast("IN_PROGRESS", "RESOLVED")
+    const assigned = Boolean(name) || isPast("IN_PROGRESS", "RESOLVED")
+    const started = isPast("IN_PROGRESS", "RESOLVED")
     const events = [{ type: "REPORTED", actorId: reporter.id, actorRole: "CITIZEN", createdAt: at }]
     const add = (type, person, hours, note) =>
       events.push({ type, actorId: person.id, actorRole: person.role, createdAt: later(hours), note })
     if (verified) add("VERIFIED", officer, Math.min(2, sent / 3))
     if (assigned) add("ASSIGNED", officer, Math.min(3, sent / 2))
-    if (assigned) add("STARTED", worker, Math.min(6, took || sent / 1.5))
+    if (started) add("STARTED", worker, Math.min(6, took || sent / 1.5))
     if (status === "NEEDS_MORE_INFO") add("INFO_REQUESTED", officer, 4, "Which clinic is it? A photo of the entrance would help.")
     if (status === "REJECTED") add("REJECTED", officer, 5, "The bins were emptied on the regular round this morning.")
     if (status === "RESOLVED") add("RESOLVED", worker, took, "The work is finished and the site is clean.")
@@ -138,7 +141,7 @@ if (SEED_DEMO === "true") {
         ...(assigned && { assignedToWorker: { connect: { id: worker.id } } }),
         events: { create: events },
         supports: { create: citizens.slice(0, index % 4).filter(({ id }) => id !== reporter.id).map(({ id }) => ({ userId: id })) },
-        ...(stars && { feedback: { create: { rating: stars, comment: stars > 3 ? "Quick and well done, thank you." : "It took longer than I hoped.", createdAt: later(took + 6) } } }),
+        ...(stars && { feedback: { create: { rating: stars, comment, createdAt: later(took + 6) } } }),
       },
     })
   }

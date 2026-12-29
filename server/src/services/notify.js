@@ -2,12 +2,14 @@ import env from "../config/env.js"
 import logger from "../lib/logger.js"
 import prisma from "../lib/prisma.js"
 import { emitTo } from "../realtime/socket.js"
+import { inLanguage } from "./texts.js"
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
-const push = async (userIds, { title, message, metadata }) => {
+const push = async (notices) => {
   if (env.NODE_ENV === "test") return
-  const devices = await prisma.deviceToken.findMany({ where: { userId: { in: userIds } } })
+  const devices = await prisma.deviceToken.findMany({ where: { userId: { in: notices.map(({ recipientId }) => recipientId) } } })
+  const noticeOf = Object.fromEntries(notices.map((notice) => [notice.recipientId, notice]))
   for (let i = 0; i < devices.length; i += 100) {
     const batch = devices.slice(i, i + 100)
     const response = await fetch(EXPO_PUSH_URL, {
@@ -16,7 +18,12 @@ const push = async (userIds, { title, message, metadata }) => {
         "content-type": "application/json",
         ...(env.EXPO_ACCESS_TOKEN && { authorization: `Bearer ${env.EXPO_ACCESS_TOKEN}` }),
       },
-      body: JSON.stringify(batch.map(({ token }) => ({ to: token, title, body: message, data: metadata, sound: "default" }))),
+      body: JSON.stringify(
+        batch.map(({ token, userId }) => {
+          const { id, title, message, metadata } = noticeOf[userId]
+          return { to: token, title, body: message, data: { ...metadata, noticeId: id }, sound: "default", channelId: "default" }
+        })
+      ),
     })
     const { data = [] } = await response.json()
     const gone = batch.filter((_, index) => data[index]?.details?.error === "DeviceNotRegistered")
@@ -29,12 +36,21 @@ export const presentNotification = ({ metadata, ...row }) => {
   return { ...row, title, metadata: link }
 }
 
+/** Title and message are plain text, or an object with one text per language. */
 export const notify = async (recipients, { type, title = "Negari", message, metadata = {}, from }) => {
   const userIds = [...new Set([recipients].flat())].filter((userId) => userId && userId !== from?.id)
   if (!userIds.length) return
+  const people = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, locale: true } })
   const rows = await prisma.notification.createManyAndReturn({
-    data: userIds.map((recipientId) => ({ recipientId, type, message, metadata: { title, ...metadata }, createdById: from?.id })),
+    data: people.map(({ id, locale }) => ({
+      recipientId: id,
+      type,
+      message: inLanguage(message, locale),
+      metadata: { title: inLanguage(title, locale), ...metadata },
+      createdById: from?.id,
+    })),
   })
-  rows.forEach((row) => emitTo(row.recipientId, "notification", presentNotification(row)))
-  push(userIds, { title, message, metadata }).catch((error) => logger.warn({ err: error }, "Push message could not be sent"))
+  const notices = rows.map(presentNotification)
+  notices.forEach((notice) => emitTo(notice.recipientId, "notification", notice))
+  push(notices).catch((error) => logger.warn({ err: error }, "Push message could not be sent"))
 }

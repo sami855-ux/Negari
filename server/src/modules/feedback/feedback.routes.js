@@ -6,6 +6,7 @@ import prisma from "../../lib/prisma.js"
 import { requirePermission, requireRole, requireUser } from "../../middleware/auth.js"
 import { validate } from "../../middleware/validate.js"
 import { notify } from "../../services/notify.js"
+import { TEXTS } from "../../services/texts.js"
 import { scopeFor } from "../reports/reports.access.js"
 import { codeOf } from "../reports/reports.present.js"
 import { person } from "../users/users.service.js"
@@ -73,7 +74,7 @@ router.post(
     })
     await notify(report.reporterId, {
       type: "FEEDBACK",
-      title: "Reply to your feedback",
+      title: TEXTS.feedbackReply.title,
       message: updated.reply,
       metadata: { reportId: report.id, code: codeOf(report.number) },
       from: req.user,

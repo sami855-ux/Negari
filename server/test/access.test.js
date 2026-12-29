@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { after, before, beforeEach, test } from "node:test"
-import { app, makeUser, prisma, request, reset, square, startServer } from "./helpers.js"
+import { PASSWORD, app, makeUser, prisma, request, reset, square, startServer } from "./helpers.js"
 
 let server
 before(async () => (server = await startServer()))
@@ -10,6 +10,7 @@ beforeEach(reset)
 const OPEN = [
   "GET /health",
   "GET /categories",
+  "GET /public/config",
   "GET /public/stats",
   "GET /public/reports",
   "GET /public/track/:code",
@@ -127,4 +128,21 @@ test("settings are checked before they are saved", async () => {
   const saved = await admin.patch("/settings", { reopenDays: 7 })
   assert.equal(saved.data.reopenDays, 7)
   assert.equal(saved.data.slaHours.CRITICAL, 24)
+})
+
+test("the activity log uses the same role names as the rest", async () => {
+  const admin = await makeUser("admin", "ADMIN")
+  const officer = await makeUser("officer", "OFFICER")
+  await admin.post("/categories", { name: "Roads" })
+  await request("POST", "/auth/login", { body: { email: officer.email, password: PASSWORD } })
+  const roles = (await admin.get("/activity")).data.map(({ actorRole }) => actorRole)
+  assert.deepEqual(roles, ["OFFICER", "ADMIN"])
+  assert.equal((await admin.get("/activity?role=OFFICER")).data.length, 1)
+})
+
+test("the apps learn what this server offers", async () => {
+  const admin = await makeUser("admin", "ADMIN")
+  await admin.patch("/settings", { allowAnonymous: false })
+  const { data } = await request("GET", "/public/config")
+  assert.deepEqual(data, { allowAnonymous: false, reopenDays: 14, voiceNotes: false, googleClientId: null })
 })

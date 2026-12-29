@@ -259,3 +259,22 @@ test("reports can be withdrawn early, and open work blocks removing staff", asyn
   assert.equal(await prisma.location.count(), 0)
   assert.equal((await admin.del(`/users/${officer.id}`)).status, 204)
 })
+
+test("people read notifications in their own language", async () => {
+  await prisma.user.update({ where: { id: hana.id }, data: { locale: "am" } })
+  const { id } = await send(hana)
+  await send(samuel)
+  await step(officer, id, "verify", {})
+  const [notice] = (await hana.get("/notifications")).data
+  assert.equal(notice.title, "ሪፖርትዎ ተረጋግጧል")
+  assert.match(notice.message, /"Deep pothole" ተረጋግጦ/)
+  assert.ok((await officer.get("/notifications")).data.some(({ title }) => title === "New report"))
+})
+
+test("five photos fit in a report, six don't", async () => {
+  const image = await photo()
+  const photos = (count) => Array.from({ length: count }, () => ["images", image])
+  assert.equal((await send(hana, {}, photos(5))).images.length, 5)
+  const fields = { title: "Deep pothole", description: "The hole is in the right lane.", latitude: 9.5, longitude: 38.5 }
+  assert.equal((await hana.post("/reports", form(fields, photos(6)))).status, 413)
+})

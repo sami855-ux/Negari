@@ -12,6 +12,7 @@ import { validate } from "../../middleware/validate.js"
 import { emitTo } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
 import { notify } from "../../services/notify.js"
+import { TEXTS } from "../../services/texts.js"
 import { transcribe } from "../../services/triage.js"
 import { person } from "../users/users.service.js"
 import { loadReport, scopeFor } from "./reports.access.js"
@@ -234,7 +235,7 @@ router.post("/:id/comments", createLimit, validate({ params: id, body: schemas.c
   const isHidden = report.isAnonymous && req.user.id === report.reporterId
   await notify(others.filter((userId) => userId && userId !== req.user.id), {
     type: "COMMENT",
-    title: `${isHidden ? "The reporter" : req.user.username} commented`,
+    title: TEXTS.commented(isHidden ? null : req.user.username),
     message: body.slice(0, 140),
     metadata: { reportId: report.id, code: codeOf(report.number) },
     from: isHidden ? undefined : req.user,

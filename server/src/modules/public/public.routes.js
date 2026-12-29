@@ -1,9 +1,11 @@
 import { Router } from "express"
 import { z } from "zod"
+import env from "../../config/env.js"
 import { notFound } from "../../lib/errors.js"
 import { send } from "../../lib/http.js"
 import prisma from "../../lib/prisma.js"
 import { validate } from "../../middleware/validate.js"
+import { getSettings } from "../../services/settings.js"
 import { PUBLIC_STATUSES, codeOf, numberOf } from "../reports/reports.present.js"
 import { medianHours } from "../stats/stats.routes.js"
 
@@ -12,6 +14,12 @@ const router = Router()
 router.use((_req, res, next) => {
   res.set("cache-control", "public, max-age=60")
   next()
+})
+
+/** What the apps offer depends on how this server is set up. */
+router.get("/config", async (_req, res) => {
+  const { allowAnonymous, reopenDays } = await getSettings()
+  send(res, { allowAnonymous, reopenDays, voiceNotes: env.has.voice, googleClientId: env.googleClientIds[0] ?? null })
 })
 
 const visible = { isPublic: { not: false }, status: { in: PUBLIC_STATUSES } }

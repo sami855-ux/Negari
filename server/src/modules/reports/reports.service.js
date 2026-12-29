@@ -6,6 +6,7 @@ import { emitTo } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
 import { notify } from "../../services/notify.js"
 import { getSettings } from "../../services/settings.js"
+import { TEXTS } from "../../services/texts.js"
 import { triage } from "../../services/triage.js"
 import { OPEN } from "../users/users.service.js"
 import { actionsFor, loadReport } from "./reports.access.js"
@@ -202,7 +203,7 @@ export const verify = (id, { severity, categoryId, note }, user, can) =>
     event: "VERIFIED",
     note,
     activity: ["REPORT_VERIFIED", `Verified "${report.title}"`],
-    notices: [[report.reporterId, { type: "STATUS_UPDATED", title: "Your report is verified", message: `"${report.title}" is confirmed and waiting for a worker.` }]],
+    notices: [[report.reporterId, { type: "STATUS_UPDATED", title: TEXTS.verified.title, message: TEXTS.verified.message(report.title) }]],
   }))
 
 export const requestInfo = (id, { note }, user, can) =>
@@ -211,7 +212,7 @@ export const requestInfo = (id, { note }, user, can) =>
     event: "INFO_REQUESTED",
     note,
     activity: ["STATUS_CHANGED", `Asked for more about "${report.title}"`],
-    notices: [[report.reporterId, { type: "STATUS_UPDATED", title: "We need a bit more", message: note }]],
+    notices: [[report.reporterId, { type: "STATUS_UPDATED", title: TEXTS.infoNeeded.title, message: note }]],
   }))
 
 export const provideInfo = (id, { note }, images, user, can) =>
@@ -230,8 +231,8 @@ export const reject = (id, { note }, user, can) =>
     note,
     activity: ["STATUS_CHANGED", `Declined "${report.title}"`],
     notices: [
-      [report.reporterId, { type: "STATUS_UPDATED", title: "Your report was declined", message: note }],
-      [report.assignedToWorkerId, { type: "STATUS_UPDATED", title: "Task cancelled", message: report.title }],
+      [report.reporterId, { type: "STATUS_UPDATED", title: TEXTS.declined.title, message: note }],
+      [report.assignedToWorkerId, { type: "STATUS_UPDATED", title: TEXTS.taskCancelled.title, message: report.title }],
     ],
   }))
 
@@ -251,9 +252,9 @@ export const assign = (id, { workerId, note }, user, can) =>
       note,
       activity: ["REPORT_ASSIGNED", `Gave "${report.title}" to ${worker.username}`],
       notices: [
-        [worker.id, { type: "ASSIGNED_TO_YOU", title: "New task", message: report.title }],
-        [report.reporterId, { type: "ASSIGNED_WORKER", title: "A worker has your report", message: `Work on "${report.title}" will start soon.` }],
-        [report.assignedToWorkerId, { type: "STATUS_UPDATED", title: "Task moved to someone else", message: report.title }],
+        [worker.id, { type: "ASSIGNED_TO_YOU", title: TEXTS.newTask.title, message: report.title }],
+        [report.reporterId, { type: "ASSIGNED_WORKER", title: TEXTS.workerChosen.title, message: TEXTS.workerChosen.message(report.title) }],
+        [report.assignedToWorkerId, { type: "STATUS_UPDATED", title: TEXTS.taskMoved.title, message: report.title }],
       ],
     }
   })
@@ -273,7 +274,7 @@ export const start = (id, user, can) =>
     data: { status: "IN_PROGRESS", inProgressAt: new Date() },
     event: "STARTED",
     activity: ["STATUS_CHANGED", `Started work on "${report.title}"`],
-    notices: [[[report.reporterId, report.assignedToId], { type: "STATUS_UPDATED", title: "Work has started", message: report.title }]],
+    notices: [[[report.reporterId, report.assignedToId], { type: "STATUS_UPDATED", title: TEXTS.started.title, message: report.title }]],
   }))
 
 export const progress = (id, { note }, images, user, can) =>
@@ -283,7 +284,7 @@ export const progress = (id, { note }, images, user, can) =>
     note,
     images,
     activity: ["REPORT_UPDATED", `Posted an update on "${report.title}"`],
-    notices: [[[report.reporterId, report.assignedToId], { type: "STATUS_UPDATED", title: "Update from the worker", message: note }]],
+    notices: [[[report.reporterId, report.assignedToId], { type: "STATUS_UPDATED", title: TEXTS.progress.title, message: note }]],
   }))
 
 export const resolve = (id, { note }, images, user, can) =>
@@ -294,7 +295,7 @@ export const resolve = (id, { note }, images, user, can) =>
     images,
     activity: ["REPORT_RESOLVED", `Resolved "${report.title}"`],
     notices: [
-      [report.reporterId, { type: "STATUS_UPDATED", title: "Your report is fixed", message: `See the result of "${report.title}" and tell us if it's right.` }],
+      [report.reporterId, { type: "STATUS_UPDATED", title: TEXTS.fixed.title, message: TEXTS.fixed.message(report.title) }],
       [report.assignedToId, { type: "STATUS_UPDATED", title: "Report resolved", message: report.title }],
     ],
   }))
@@ -304,7 +305,7 @@ export const confirm = async (id, { rating, comment }, user, can) => {
     data: { confirmedAt: new Date() },
     event: "CONFIRMED",
     note: comment,
-    notices: [[[report.assignedToId, report.assignedToWorkerId], { type: "FEEDBACK", title: `${rating} out of 5 stars`, message: comment || report.title }]],
+    notices: [[[report.assignedToId, report.assignedToWorkerId], { type: "FEEDBACK", title: TEXTS.rated(rating), message: comment || report.title }]],
   }))
   await prisma.feedback.upsert({
     where: { reportId: id },
@@ -328,7 +329,7 @@ export const reopen = (id, { note }, user, can) =>
     event: "REOPENED",
     note,
     activity: ["REPORT_REOPENED", `Reopened "${report.title}"`],
-    notices: [[[report.reporterId, report.assignedToId, report.assignedToWorkerId], { type: "REPORT_REOPENED", title: "Report reopened", message: note }]],
+    notices: [[[report.reporterId, report.assignedToId, report.assignedToWorkerId], { type: "REPORT_REOPENED", title: TEXTS.reopened.title, message: note }]],
   }))
 
 export const edit = (id, { severity, ...changes }, user, can) =>

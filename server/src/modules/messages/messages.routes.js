@@ -10,6 +10,7 @@ import { oneImage } from "../../middleware/upload.js"
 import { validate } from "../../middleware/validate.js"
 import { emitTo, isOnline } from "../../realtime/socket.js"
 import { notify } from "../../services/notify.js"
+import { TEXTS } from "../../services/texts.js"
 import { contactFilter, person } from "../users/users.service.js"
 
 const router = Router()
@@ -124,7 +125,7 @@ router.post(
       await notify(other.id, {
         type: "MESSAGE",
         title: req.user.username,
-        message: text?.slice(0, 140) ?? "Sent a photo",
+        message: text?.slice(0, 140) ?? TEXTS.photo,
         metadata: { userId: req.user.id },
         from: req.user,
       })
