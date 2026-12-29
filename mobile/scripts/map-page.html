@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <style>
+      /* leaflet.css */
+      html, body, #map { height: 100%; margin: 0; background: #eceff0; -webkit-tap-highlight-color: transparent; }
+      .pin { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgb(20 24 27 / 0.4); transition: transform 0.18s ease-out; }
+      .chosen .pin { transform: scale(1.5); }
+      .leaflet-control-attribution { font: 10px system-ui, sans-serif; }
+      .leaflet-control-attribution svg { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <script>/* leaflet.js */</script>
+    <script>
+      const tell = (message) => {
+        const text = JSON.stringify(message)
+        if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(text)
+        else window.parent.postMessage(text, "*")
+      }
+      const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([9.0108, 38.7613], 12)
+      map.attributionControl.setPrefix(false)
+      let tiles, mode, marked, me, fitted
+      const pins = new Map()
+      const icon = (fill, size, chosen) =>
+        L.divIcon({ className: chosen ? "chosen" : "", iconSize: [size, size], html: `<span class="pin" style="background:${fill}"></span>` })
+
+      const mark = (latitude, longitude, fill) => {
+        if (!marked) {
+          marked = L.marker([latitude, longitude], { icon: icon(fill, 30), draggable: true }).addTo(map)
+          marked.on("dragend", () => {
+            const { lat, lng } = marked.getLatLng()
+            tell({ type: "place", latitude: lat, longitude: lng })
+          })
+        } else marked.setLatLng([latitude, longitude])
+      }
+
+      map.on("click", ({ latlng }) => {
+        if (mode === "pick") tell({ type: "place", latitude: latlng.lat, longitude: latlng.lng })
+        else tell({ type: "press", key: null })
+      })
+
+      window.update = (state) => {
+        mode = state.mode
+        if (!tiles) tiles = L.tileLayer(state.tiles, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map)
+        const still = !state.interactive
+        for (const handler of ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom"]) map[handler]?.[still ? "disable" : "enable"]()
+
+        const wanted = new Set(state.points.map(({ key }) => key))
+        for (const [key, pin] of pins) if (!wanted.has(key)) (pin.remove(), pins.delete(key))
+        for (const { key, latitude, longitude, fill } of state.points) {
+          const chosen = key === state.chosen
+          const look = icon(fill, 20, chosen)
+          let pin = pins.get(key)
+          if (!pin) {
+            pin = L.marker([latitude, longitude], { icon: look }).addTo(map)
+            pin.on("click", () => tell({ type: "press", key }))
+            pins.set(key, pin)
+          } else pin.setLatLng([latitude, longitude]).setIcon(look)
+          pin.setZIndexOffset(chosen ? 1000 : 0)
+        }
+
+        if (state.me) {
+          if (!me) me = L.circleMarker([0, 0], { radius: 7, weight: 3, color: "#fff", fillColor: "#2b7de9", fillOpacity: 1, interactive: false }).addTo(map)
+          me.setLatLng([state.me.latitude, state.me.longitude])
+        }
+        if (mode === "pick" && state.place) mark(state.place.latitude, state.place.longitude, state.fill)
+        else if (marked) (marked.remove(), (marked = null))
+
+        const goal = JSON.stringify(state.focus ?? state.points.map(({ key }) => key))
+        if (goal === fitted) return
+        fitted = goal
+        if (state.focus) map.setView([state.focus.latitude, state.focus.longitude], state.focus.zoom ?? 16, { animate: Boolean(state.focus.animate) })
+        else if (state.points.length) map.fitBounds(state.points.map(({ latitude, longitude }) => [latitude, longitude]), { padding: [44, 44], maxZoom: 15 })
+      }
+      tell({ type: "ready" })
+    </script>
+  </body>
+</html>
