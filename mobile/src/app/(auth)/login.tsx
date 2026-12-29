@@ -42,7 +42,10 @@ export default function Login() {
       <Text look="title">{t("auth.welcomeBack")}</Text>
       <ContactField
         value={values.contact}
-        onChangeText={(contact) => setValues({ ...values, contact })}
+        onChangeText={(contact) => {
+          setValues({ ...values, contact })
+          setProblems({})
+        }}
         returnKeyType="next"
         submitBehavior="submit"
         onSubmitEditing={() => password.current?.focus()}

@@ -212,7 +212,7 @@ const Form = ({ report, action }: { report: Report; action: FormAction }) => {
 export default function ActionPage() {
   const { id, action } = useLocalSearchParams<{ id: string; action: FormAction }>()
   const { data, error, refetch, isPlaceholderData } = useReport(id)
-  if (data && !isPlaceholderData) return <Form report={data} action={action} />
+  if (data && !isPlaceholderData) return <Form key={action} report={data} action={action} />
   return <Screen>{error ? <Failed error={error} retry={refetch} /> : <Loading count={2} />}</Screen>
 }
 
