@@ -1,45 +1,58 @@
 {
-  "name": "server",
-  "version": "1.0.0",
-  "description": "Zenanet",
-  "main": "src/app.js",
+  "name": "@negari/server",
+  "version": "2.0.0",
+  "description": "Negari API",
+  "private": true,
   "type": "module",
-  "scripts": {
-    "start": "nodemon src/app.js"
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
   },
-  "author": "Samuel tale",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/server.js",
+    "start": "node src/server.js",
+    "build": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:baseline": "prisma migrate resolve --applied 0_init",
+    "db:seed": "node --env-file-if-exists=.env prisma/seed.js",
+    "lint": "eslint .",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "postinstall": "prisma generate"
+  },
+  "author": "Samuel Tale",
   "license": "ISC",
   "dependencies": {
-    "@prisma/client": "^6.10.1",
-    "@tensorflow-models/mobilenet": "^2.1.1",
-    "@tensorflow/tfjs": "^4.22.0",
-    "axios": "^1.11.0",
+    "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
-    "canvas": "^3.2.0",
-    "cloudinary": "^2.7.0",
+    "cloudinary": "^2.12.1",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
-    "cron": "^4.3.1",
-    "crypto": "^1.0.1",
-    "dotenv": "^16.5.0",
-    "express": "^5.1.0",
-    "express-rate-limit": "^7.5.1",
-    "express-validator": "^7.2.1",
-    "helmet": "^8.1.0",
-    "jsonwebtoken": "^9.0.2",
-    "multer": "^2.0.1",
-    "node-fetch": "^3.3.2",
-    "nodemailer": "^7.0.5",
-    "nodemon": "^3.1.10",
-    "openai": "^5.11.0",
-    "passport": "^0.7.0",
-    "passport-google-oauth20": "^2.0.0",
-    "sharp": "^0.34.3",
-    "socket.io": "^4.8.1",
-    "streamifier": "^0.1.1",
-    "uuid": "^11.1.0"
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "nodemailer": "^11.4.1",
+    "openai": "^7.82.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "prisma": "^6.19.3",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "prisma": "^6.10.1"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "pino-pretty": "^13.2.0",
+    "socket.io-client": "^4.8.4"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.0",
+      "effect": "^3.22.1"
+    }
   }
 }

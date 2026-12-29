@@ -1,0 +1,158 @@
+import bcrypt from "bcrypt"
+import prisma from "../src/lib/prisma.js"
+
+const HOUR = 3_600_000
+const ago = (hours) => new Date(Date.now() - hours * HOUR)
+const SLA = { CRITICAL: 24, HIGH: 72, MEDIUM: 168, LOW: 336 }
+
+const CATEGORIES = [
+  ["Roads", "Potholes, broken pavement, damaged bridges", "construction", "#8A5A2B"],
+  ["Waste", "Missed collection, illegal dumping, full bins", "trash", "#4D7C2F"],
+  ["Water and drainage", "Leaks, blocked drains, sewage, flooding", "droplet", "#1C7C9C"],
+  ["Street lights", "Dark streets and broken lamps", "lightbulb", "#A87B00"],
+  ["Electricity", "Loose wires, damaged poles, transformers", "zap", "#B4481E"],
+  ["Public safety", "Open manholes, unsafe buildings, hazards", "shield", "#A8324A"],
+  ["Parks and trees", "Fallen trees and damaged parks", "tree", "#2F7D57"],
+]
+
+for (const [name, description, icon, color] of CATEGORIES) {
+  await prisma.reportCategory.upsert({ where: { name }, create: { name, description, icon, color }, update: {} })
+}
+console.log(`${CATEGORIES.length} categories are ready`)
+
+const { ADMIN_EMAIL, ADMIN_PASSWORD, SEED_DEMO } = process.env
+
+if (ADMIN_EMAIL && ADMIN_PASSWORD) {
+  const email = ADMIN_EMAIL.toLowerCase()
+  const password = await bcrypt.hash(ADMIN_PASSWORD, 10)
+  await prisma.user.upsert({
+    where: { email },
+    create: { email, username: "Administrator", password, role: "ADMIN", isVerified: true },
+    update: { role: "ADMIN", isActive: true },
+  })
+  console.log(`${email} is an administrator`)
+}
+
+if (SEED_DEMO === "true") {
+  if (process.env.NODE_ENV === "production") throw new Error("Demo data is only for development")
+  if (await prisma.report.count()) throw new Error("Demo data needs an empty database")
+
+  const password = await bcrypt.hash("Negari-demo-1", 10)
+  const square = (west, south, east, north) => ({
+    type: "Polygon",
+    coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]],
+  })
+  const region = (name, polygon) => prisma.region.create({ data: { name, polygon } })
+  const bole = await region("Bole", square(38.76, 8.96, 38.83, 9.02))
+  const kirkos = await region("Kirkos", square(38.73, 8.98, 38.76, 9.025))
+  const arada = await region("Arada", square(38.72, 9.025, 38.78, 9.06))
+
+  const user = (username, role, extra = {}) =>
+    prisma.user.create({
+      data: { username, role, email: `${username.split(" ")[0].toLowerCase()}@demo.negari.et`, password, isVerified: true, createdAt: ago(24 * 90), ...extra },
+    })
+  await user("Meron Tadesse", "ADMIN")
+  const officers = [
+    await user("Dawit Bekele", "OFFICER", { regionId: bole.id }),
+    await user("Selam Girma", "OFFICER", { regionId: kirkos.id }),
+    await user("Yonas Alemu", "OFFICER", { regionId: arada.id }),
+  ]
+  const workers = [
+    await user("Abebe Worku", "WORKER", { regionId: bole.id }),
+    await user("Tigist Haile", "WORKER", { regionId: kirkos.id }),
+    await user("Kebede Mulu", "WORKER", { regionId: arada.id }),
+    await user("Rahel Tesfaye", "WORKER", { regionId: bole.id }),
+  ]
+  const citizens = [
+    await user("Hana Solomon", "CITIZEN"),
+    await user("Samuel Desta", "CITIZEN"),
+    await user("Liya Abera", "CITIZEN"),
+    await user("Nahom Kifle", "CITIZEN"),
+  ]
+  const categories = Object.fromEntries((await prisma.reportCategory.findMany()).map(({ name, id }) => [name, id]))
+  const areas = { bole: [bole, 0], kirkos: [kirkos, 1], arada: [arada, 2] }
+
+  // status, hours since it was sent, hours it took, stars
+  const REPORTS = [
+    ["Deep pothole near Edna Mall", "The hole is in the right lane and cars swerve into the bus stop to avoid it.", "Roads", "bole", 8.9975, 38.7868, "HIGH", "IN_PROGRESS", 40, 0, "Bole Medhanialem Road"],
+    ["Open manhole on the school route", "The cover has been missing since Sunday. Children walk past it every morning.", "Public safety", "bole", 8.9931, 38.7955, "CRITICAL", "VERIFIED", 9, 0, "Behind Bole Secondary School"],
+    ["Street lights out along Cameroon Street", "Six lamps in a row are off, so the whole street is dark after seven.", "Street lights", "bole", 9.0058, 38.7991, "MEDIUM", "PENDING", 5, 0, "Cameroon Street"],
+    ["Rubbish not collected for two weeks", "The bins are full and bags are piling up on the pavement.", "Waste", "bole", 9.0012, 38.7742, "MEDIUM", "PENDING", 2, 0, "Near Atlas Hotel"],
+    ["Water pipe leaking onto the road", "Clean water has been running down the hill since yesterday afternoon.", "Water and drainage", "bole", 8.9889, 38.7893, "HIGH", "VERIFIED", 96, 0, "Rwanda Street"],
+    ["Broken paving outside the clinic", "People in wheelchairs can't reach the entrance.", "Roads", "bole", 9.0102, 38.7811, "MEDIUM", "NEEDS_MORE_INFO", 30, 0, "Haya Hulet"],
+    ["Fallen tree blocks the footpath", "It came down in the wind and covers the whole path.", "Parks and trees", "bole", 8.9861, 38.8012, "MEDIUM", "RESOLVED", 220, 31, "Bole Bulbula", 5],
+    ["Blocked drain floods the junction", "Every time it rains the water reaches the shop doors.", "Water and drainage", "bole", 9.0133, 38.7902, "HIGH", "RESOLVED", 400, 52, "Megenagna", 4],
+    ["Loose electric wire over the market", "The wire hangs low enough to touch.", "Electricity", "bole", 8.9998, 38.7702, "CRITICAL", "RESOLVED", 510, 8, "Shola", 5],
+    ["Pothole after the roundabout", "Fixed once in October but it opened again.", "Roads", "bole", 9.0041, 38.7848, "MEDIUM", "RESOLVED", 640, 90, "Bole Roundabout", 3],
+    ["Dumped building rubble", "A truck left rubble across half of the side street.", "Waste", "kirkos", 9.0051, 38.7512, "MEDIUM", "IN_PROGRESS", 60, 0, "Kazanchis"],
+    ["Traffic light stuck on red", "Drivers have started to ignore it.", "Public safety", "kirkos", 9.0102, 38.7478, "HIGH", "PENDING", 3, 0, "Meskel Square"],
+    ["Sewage smell by the bus stop", "The drain cover is cracked and it is getting worse.", "Water and drainage", "kirkos", 8.9958, 38.7419, "HIGH", "RESOLVED", 300, 44, "Gotera", 4],
+    ["Lamp post leaning over the pavement", "It moved after a car hit it last night.", "Street lights", "arada", 9.0352, 38.7528, "HIGH", "VERIFIED", 20, 0, "Piassa"],
+    ["Stairs without a railing", "Two people slipped here this week.", "Public safety", "arada", 9.0398, 38.7621, "MEDIUM", "RESOLVED", 700, 130, "Arat Kilo", 4],
+    ["Full bins behind the market", "Dogs have opened the bags.", "Waste", "arada", 9.0334, 38.7489, "LOW", "REJECTED", 110, 0, "Piassa"],
+  ]
+
+  for (const [index, row] of REPORTS.entries()) {
+    const [title, description, category, area, latitude, longitude, severity, status, sent, took, address, stars] = row
+    const [zone, officerIndex] = areas[area]
+    const officer = officers[officerIndex]
+    const worker = workers.find(({ regionId }) => regionId === zone.id)
+    const reporter = citizens[index % citizens.length]
+    const at = ago(sent)
+    const later = (hours) => new Date(at.getTime() + hours * HOUR)
+    const isPast = (...names) => names.includes(status)
+    const verified = isPast("VERIFIED", "IN_PROGRESS", "RESOLVED")
+    const assigned = isPast("IN_PROGRESS", "RESOLVED")
+    const events = [{ type: "REPORTED", actorId: reporter.id, actorRole: "CITIZEN", createdAt: at }]
+    const add = (type, person, hours, note) =>
+      events.push({ type, actorId: person.id, actorRole: person.role, createdAt: later(hours), note })
+    if (verified) add("VERIFIED", officer, Math.min(2, sent / 3))
+    if (assigned) add("ASSIGNED", officer, Math.min(3, sent / 2))
+    if (assigned) add("STARTED", worker, Math.min(6, took || sent / 1.5))
+    if (status === "NEEDS_MORE_INFO") add("INFO_REQUESTED", officer, 4, "Which clinic is it? A photo of the entrance would help.")
+    if (status === "REJECTED") add("REJECTED", officer, 5, "The bins were emptied on the regular round this morning.")
+    if (status === "RESOLVED") add("RESOLVED", worker, took, "The work is finished and the site is clean.")
+    if (stars) add("CONFIRMED", reporter, took + 6)
+    await prisma.report.create({
+      data: {
+        title,
+        description,
+        severity,
+        status,
+        createdAt: at,
+        dueAt: later(SLA[severity]),
+        isAnonymous: index % 7 === 3,
+        verifiedAt: verified ? later(2) : null,
+        assignedAt: assigned ? later(3) : null,
+        inProgressAt: status === "IN_PROGRESS" ? later(6) : null,
+        resolvedAt: status === "RESOLVED" ? later(took) : null,
+        confirmedAt: stars ? later(took + 6) : null,
+        rejectedAt: status === "REJECTED" ? later(5) : null,
+        rejectionReason: status === "REJECTED" ? "The bins were emptied on the regular round this morning." : null,
+        resolutionNote: status === "RESOLVED" ? "The work is finished and the site is clean." : null,
+        location: { create: { latitude, longitude, address, city: "Addis Ababa", region: zone.name } },
+        reporter: { connect: { id: reporter.id } },
+        category: { connect: { id: categories[category] } },
+        region: { connect: { id: zone.id } },
+        assignedTo: { connect: { id: officer.id } },
+        ...(assigned && { assignedToWorker: { connect: { id: worker.id } } }),
+        events: { create: events },
+        supports: { create: citizens.slice(0, index % 4).filter(({ id }) => id !== reporter.id).map(({ id }) => ({ userId: id })) },
+        ...(stars && { feedback: { create: { rating: stars, comment: stars > 3 ? "Quick and well done, thank you." : "It took longer than I hoped.", createdAt: later(took + 6) } } }),
+      },
+    })
+  }
+
+  const talk = await prisma.conversation.create({ data: { participantAId: officers[0].id, participantBId: workers[0].id } })
+  const lines = [
+    [officers[0], "Can you look at the pothole near Edna Mall this morning?", 30],
+    [workers[0], "Yes. I'm loading the asphalt now.", 29.5],
+    [workers[0], "The lane is closed and we have started.", 27],
+  ]
+  for (const [sender, content, hours] of lines) {
+    await prisma.message.create({ data: { conversationId: talk.id, senderId: sender.id, content, createdAt: ago(hours) } })
+  }
+  console.log(`${REPORTS.length} demo reports are ready. Every demo account uses the password Negari-demo-1`)
+}
+
+await prisma.$disconnect()

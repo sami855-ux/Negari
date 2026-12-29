@@ -1,5 +1,0 @@
-import crypto from "crypto";
-
-export default function generateOTP() {
-  return (Math.floor(100000 + Math.random() * 900000)).toString();
-}
