@@ -1,33 +1,43 @@
 "use client"
 
-import { LocateFixed, ThumbsUp } from "lucide-react"
-import { useRouter } from "next/navigation"
-import { type FormEvent, useState } from "react"
+import clsx from "clsx"
+import { Check, LocateFixed, MapPin, ThumbsUp } from "lucide-react"
+import { type FormEvent, useRef, useState } from "react"
 import { toast } from "sonner"
 import { PlacePicker } from "@/components/map"
 import type { Spot } from "@/components/map/base"
-import { BackLink, PageHeader } from "@/components/ui/bits"
+import { Ring } from "@/components/ring"
+import { PageHeader } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
 import { Input, Switch, Textarea } from "@/components/ui/field"
 import { query, toForm } from "@/lib/api"
-import { distance } from "@/lib/format"
+import { distance, titleOf } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
 import type { Category, Report } from "@/lib/types"
 import { CategoryMark } from "./category-mark"
 import { PhotoPicker } from "./photos"
+import { Sent } from "./sent"
 
-const Section = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
-  <section className="grid grid-cols-1 gap-x-10 gap-y-4 border-t border-line py-7 first:border-0 first:pt-0 md:grid-cols-[13rem_minmax(0,1fr)]">
-    <div>
-      <h2 className="font-semibold">{title}</h2>
-      {hint && <p className="mt-1 text-sm leading-relaxed text-muted">{hint}</p>}
-    </div>
-    <div className="space-y-4">{children}</div>
-  </section>
-)
+const Nearby = ({ report }: { report: Report }) => {
+  const { send, isPending } = useSend({ done: "Added. Thank you for saying so.", refresh: ["/reports/nearby", "/reports/feed"] })
+  return (
+    <li className="flex items-center gap-4">
+      <Ring report={report} />
+      <div className="min-w-0 grow">
+        <p className="truncate font-semibold">{report.title}</p>
+        <p className="text-[15px] text-muted">{distance(report.distance!)} away</p>
+      </div>
+      <Button look="white" size="sm" busy={isPending} disabled={report.isSupported} onClick={() => send({ path: `/reports/${report.id}/support`, method: "PUT" })}>
+        {report.isSupported ? <Check className="size-4" /> : !isPending && <ThumbsUp className="size-4" />}
+        {report.isSupported ? "Added" : "Me too"}
+      </Button>
+    </li>
+  )
+}
 
 export const NewReport = () => {
-  const router = useRouter()
+  const words = useRef<HTMLTextAreaElement>(null)
+  const map = useRef<HTMLDivElement>(null)
   const categories = useGet<Category[]>("/categories")
   const config = useGet<{ allowAnonymous: boolean }>("/public/config")
   const [spot, setSpot] = useState<Spot | null>(null)
@@ -37,23 +47,22 @@ export const NewReport = () => {
   const [isUrgent, setIsUrgent] = useState(false)
   const [isAnonymous, setIsAnonymous] = useState(false)
   const [locating, setLocating] = useState(false)
-  const [missing, setMissing] = useState(false)
+  const [missing, setMissing] = useState<{ text?: boolean; place?: boolean }>({})
 
   const place = spot && { latitude: spot.latitude.toFixed(6), longitude: spot.longitude.toFixed(6) }
-  const nearby = useGet<Report[]>(place ? `/reports/nearby${query({ ...place, categoryId })}` : null)
-  const report = useSend<Report>({
-    done: "Thank you. An officer will look at it.",
-    onDone: ({ id }) => router.push(`/reports/${id}`),
-    refresh: ["/reports?"],
-  })
-  const support = useSend({ done: "Added. You will find it under Around you.", refresh: ["/reports"] })
+  const nearby = useGet<Report[]>(place ? `/reports/nearby${query({ ...place, categoryId })}` : null, { keep: true })
+  const { send, isPending, fields, data: sent } = useSend<Report>({ refresh: ["/reports?"] })
 
+  const mark = (next: Spot) => {
+    setSpot(next)
+    setMissing((now) => ({ ...now, place: false }))
+  }
   const locate = () => {
     if (!navigator.geolocation) return toast.error("This browser can't share your location. Tap the map instead.")
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        setSpot({ latitude: coords.latitude, longitude: coords.longitude })
+        mark({ latitude: coords.latitude, longitude: coords.longitude })
         setLocating(false)
       },
       () => {
@@ -66,96 +75,92 @@ export const NewReport = () => {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!place) {
-      setMissing(true)
-      return toast.error("Mark the place on the map")
-    }
-    const values = Object.fromEntries(new FormData(event.currentTarget))
-    report.send({
+    const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
+    const text = values.text.trim()
+    const gaps = { text: text.length < 10, place: !place }
+    setMissing(gaps)
+    if (gaps.text) return words.current?.focus()
+    if (gaps.place) return map.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+    send({
       path: "/reports",
-      body: toForm({ title: values.title, description: values.description, address: values.address, ...place, categoryId, isUrgent, isAnonymous }, { images: photos, video }),
+      body: toForm({ title: titleOf(text), description: text, address: values.address, ...place, categoryId, isUrgent, isAnonymous }, { images: photos, video }),
     })
   }
 
+  if (sent) return <Sent report={sent} />
   return (
-    <>
-      <BackLink href="/reports">My reports</BackLink>
-      <PageHeader title="Report a problem" />
-      <form onSubmit={submit} className="card p-5 sm:p-8">
-        <Section title="What is wrong?">
-          <Input label="Title" name="title" placeholder="Deep pothole near the bus stop" maxLength={120} required error={report.fields.title} />
-          <Textarea label="Description" name="description" placeholder="What do you see, and who does it affect?" required error={report.fields.description} />
-          <PhotoPicker
-            label="Photos and video"
-            hint="Up to 5 photos and a short video. They help the officer decide faster."
-            files={photos}
-            onChange={setPhotos}
-            video={video}
-            onVideo={setVideo}
-          />
-        </Section>
-
-        <Section title="Where is it?" hint="Use your location or tap the map. Drag the pin to adjust it.">
-          <Button look="plain" onClick={locate} busy={locating}>
-            {!locating && <LocateFixed className="size-4" />}
-            Use my location
-          </Button>
-          <div className={`h-72 rounded-xl ${missing && !spot ? "outline-2 outline-danger" : ""}`}>
-            <PlacePicker value={spot} onChange={setSpot} />
-          </div>
-          <Input label="Street or landmark (optional)" name="address" placeholder="Next to Edna Mall" maxLength={200} />
-        </Section>
-
-        <Section title="What kind of problem?" hint="Not sure? Skip it and we will sort it for you.">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
+    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-2">
+      <div className="space-y-9">
+        <div className="-mb-2">
+          <PageHeader title="Report a problem" />
+        </div>
+        <Textarea
+          ref={words}
+          label="What is wrong?"
+          name="text"
+          placeholder="Deep pothole near the bus stop. Cars swerve around it."
+          rows={5}
+          maxLength={2000}
+          className="!rounded-3xl !px-5 !py-4 !text-lg"
+          onChange={() => missing.text && setMissing({ ...missing, text: false })}
+          error={missing.text ? "Say in a sentence or two what is wrong" : (fields.description ?? fields.title)}
+        />
+        <PhotoPicker label="Photos and video" hint="Up to 5 photos and a short video. You can drop them here too." files={photos} onChange={setPhotos} video={video} onVideo={setVideo} />
+        <fieldset>
+          <legend className="mb-2 text-[15px] font-medium">What kind of problem? (optional)</legend>
+          <div className="flex flex-wrap gap-2">
             {categories.data?.map((category) => (
               <button
                 key={category.id}
                 type="button"
                 aria-pressed={categoryId === category.id}
                 onClick={() => setCategoryId(categoryId === category.id ? "" : category.id)}
-                className="flex items-center gap-2 rounded-lg border border-line py-1.5 pl-1.5 pr-3.5 text-[15px] transition-colors hover:bg-wash aria-pressed:border-role aria-pressed:bg-role-soft aria-pressed:font-medium"
+                className="flex h-12 items-center gap-1 rounded-full bg-field pl-1 pr-5 font-medium transition-colors hover:bg-press aria-pressed:bg-role aria-pressed:text-white"
               >
-                <CategoryMark category={category} className="!size-8" />
+                <CategoryMark category={category} className="!size-10 !bg-transparent" />
                 {category.name}
               </button>
             ))}
           </div>
-        </Section>
-
-        {Boolean(nearby.data?.length) && (
-          <Section title="Is it one of these?" hint="Neighbors already reported these close by. Adding your voice helps more than a second report.">
-            <ul className="animate-rise divide-y divide-line rounded-xl border border-line">
-              {nearby.data!.map((found) => (
-                <li key={found.id} className="flex items-center gap-3 p-3">
-                  <CategoryMark category={found.category} />
-                  <div className="min-w-0 grow">
-                    <p className="truncate font-medium">{found.title}</p>
-                    <p className="text-[13px] text-muted">{distance(found.distance!)} away</p>
-                  </div>
-                  <Button look="plain" size="sm" disabled={found.isSupported} onClick={() => support.send({ path: `/reports/${found.id}/support`, method: "PUT" })}>
-                    <ThumbsUp className="size-4" />
-                    {found.isSupported ? "Added" : "Me too"}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-
-        <Section title="Anything else?">
+        </fieldset>
+        <div className="space-y-5">
           <Switch label="Someone could get hurt" hint="This moves the report up the list" checked={isUrgent} onChange={setIsUrgent} />
           {config.data?.allowAnonymous && (
             <Switch label="Hide my name" hint="Nobody else sees who sent this, not even the officer" checked={isAnonymous} onChange={setIsAnonymous} />
           )}
-        </Section>
-
-        <div className="flex justify-end border-t border-line pt-6">
-          <Button type="submit" size="lg" busy={report.isPending} className="w-full sm:w-auto">
-            Send report
-          </Button>
         </div>
-      </form>
-    </>
+      </div>
+
+      <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <section aria-label="Where is it?">
+          <div ref={map} className={clsx("relative h-80 rounded-3xl transition-shadow lg:h-[46dvh] lg:min-h-80", missing.place && "shadow-[0_0_0_3px_var(--color-danger)]")}>
+            <PlacePicker value={spot} onChange={mark} />
+            <Button look="white" onClick={locate} busy={locating} className="!absolute bottom-4 left-4 !text-ink shadow-float">
+              {!locating && <LocateFixed className="size-4.5 text-role" />}
+              Use my location
+            </Button>
+          </div>
+          <p className={clsx("mt-3 flex items-center gap-2 text-[15px]", missing.place ? "text-danger" : "text-muted")} role={missing.place ? "alert" : undefined}>
+            <MapPin className="size-4.5 shrink-0" aria-hidden />
+            {missing.place ? "Mark the place on the map" : spot ? "Drag the pin to adjust it" : "Tap the map where the problem is"}
+          </p>
+        </section>
+        <Input label="Street or landmark (optional)" name="address" placeholder="Next to Edna Mall" maxLength={200} />
+        {Boolean(nearby.data?.length) && (
+          <section className="animate-rise rounded-[1.75rem] bg-role-soft p-5 sm:p-6">
+            <h2 className="text-lg font-semibold">Is it one of these?</h2>
+            <p className="mt-1 text-[15px] text-role-deep">Adding your voice helps more than a second report.</p>
+            <ul className="mt-5 space-y-4">
+              {nearby.data!.slice(0, 4).map((found) => (
+                <Nearby key={found.id} report={found} />
+              ))}
+            </ul>
+          </section>
+        )}
+        <Button type="submit" size="lg" busy={isPending} className="w-full">
+          Send report
+        </Button>
+      </div>
+    </form>
   )
 }

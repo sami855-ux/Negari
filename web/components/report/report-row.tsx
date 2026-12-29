@@ -1,62 +1,78 @@
 import clsx from "clsx"
-import { MapPin, ThumbsUp, TriangleAlert } from "lucide-react"
+import { ThumbsUp } from "lucide-react"
 import Link from "next/link"
-import { TrailBar } from "@/components/trail"
+import type { MouseEvent } from "react"
+import { Ring } from "@/components/ring"
 import { Avatar, SeverityTag, StatusTag } from "@/components/ui/bits"
 import { ago, distance, place } from "@/lib/format"
 import type { Report } from "@/lib/types"
-import { CategoryMark } from "./category-mark"
 
-export const ReportRow = ({ report, showWorker, compact }: { report: Report; showWorker?: boolean; compact?: boolean }) => (
-  <Link
-    href={`/reports/${report.id}`}
-    className={clsx(
-      "group grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors hover:bg-[#fafbfb] focus-visible:-outline-offset-2",
-      compact ? "md:grid-cols-[auto_minmax(0,1fr)_1.5rem_9rem_7rem]" : "md:grid-cols-[auto_minmax(0,1fr)_7rem_9rem_7.5rem]"
-    )}
-  >
-    {report.images[0] ? (
-      <img src={report.images[0]} alt="" loading="lazy" className="size-11 rounded-lg object-cover" />
-    ) : (
-      <CategoryMark category={report.category} className="size-11" />
-    )}
-    <div className="min-w-0">
-      <p className="truncate font-medium group-hover:text-role">{report.title}</p>
-      <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
-        <span className="shrink-0 whitespace-nowrap tabular-nums">{report.code}</span>
-        <MapPin className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{report.distance === undefined ? place(report) : `${distance(report.distance)} away`}</span>
-        {report.supportCount > 0 && (
-          <span className="flex shrink-0 items-center gap-1" title="People with the same problem">
-            <ThumbsUp className="size-3.5" aria-hidden />
-            {report.supportCount}
+const isPlainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+
+/** On wide screens a report opens beside the list. Phones and new tabs get its own page. */
+export const besides = (open?: (id: string) => void, id?: string) => (event: MouseEvent) => {
+  if (!open || !id || !isPlainClick(event) || !matchMedia("(min-width: 1024px)").matches) return
+  event.preventDefault()
+  open(id)
+}
+
+export const When = ({ report }: { report: Report }) => (
+  <span className={clsx("whitespace-nowrap text-[15px]", report.isOverdue ? "font-semibold text-danger" : "text-muted")}>{report.isOverdue ? "Late" : ago(report.createdAt)}</span>
+)
+
+export const Voices = ({ count }: { count: number }) =>
+  count > 0 ? (
+    <span className="flex shrink-0 items-center gap-1" title="People with the same problem">
+      <ThumbsUp className="size-4" aria-hidden />
+      {count}
+    </span>
+  ) : null
+
+type Props = { report: Report; showWorker?: boolean; isOpen?: boolean; onOpen?: (id: string) => void }
+
+export const ReportRow = ({ report, showWorker, isOpen, onOpen }: Props) => (
+  <div className="@container">
+    <Link
+      href={`/reports/${report.id}`}
+      onClick={besides(onOpen, report.id)}
+      aria-current={isOpen || undefined}
+      className="-mx-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 rounded-3xl px-3 py-2.5 transition-colors hover:bg-hover focus-visible:-outline-offset-2 aria-[current=true]:bg-role-soft @3xl:grid-cols-[auto_minmax(0,1fr)_6rem_10.5rem_2rem_6rem]"
+    >
+      <Ring report={report} />
+      <div className="min-w-0">
+        <p className="truncate font-semibold">{report.title}</p>
+        <p className="mt-0.5 flex items-center gap-3 text-[15px] text-muted">
+          <span className="truncate">{report.distance === undefined ? place(report) : `${distance(report.distance)} away`}</span>
+          <span className="contents @max-3xl:hidden">
+            <Voices count={report.supportCount} />
           </span>
-        )}
-      </p>
-    </div>
-    <div className="hidden md:block">
-      <SeverityTag severity={report.severity} short={compact} />
-    </div>
-    <div className="col-span-2 flex items-center justify-between gap-3 md:col-span-1 md:block md:space-y-2">
-      <StatusTag status={report.status} />
-      <TrailBar report={report} />
-    </div>
-    <div className="hidden items-center justify-end gap-2 text-right text-[13px] text-muted md:flex">
-      {showWorker && report.worker && (
-        <span title={report.worker.username}>
-          <Avatar person={report.worker} size="sm" />
-        </span>
-      )}
-      <span className={clsx("whitespace-nowrap", report.isOverdue && "font-medium text-danger")}>
-        {report.isOverdue ? (
-          <span className="flex items-center gap-1">
-            <TriangleAlert className="size-3.5" aria-hidden />
-            Late
+        </p>
+        <p className="mt-1 flex items-center justify-between gap-3 @3xl:hidden">
+          <span className="flex items-center gap-3 text-[15px] text-muted">
+            <span className="text-ink">
+              <StatusTag status={report.status} />
+            </span>
+            <Voices count={report.supportCount} />
           </span>
-        ) : (
-          ago(report.createdAt)
+          <When report={report} />
+        </p>
+      </div>
+      <span className="hidden @3xl:flex">
+        <SeverityTag severity={report.severity} />
+      </span>
+      <span className="hidden @3xl:flex">
+        <StatusTag status={report.status} />
+      </span>
+      <span className="hidden @3xl:flex">
+        {showWorker && report.worker && (
+          <span title={report.worker.username}>
+            <Avatar person={report.worker} size="sm" />
+          </span>
         )}
       </span>
-    </div>
-  </Link>
+      <span className="hidden justify-end @3xl:flex">
+        <When report={report} />
+      </span>
+    </Link>
+  </div>
 )

@@ -10,8 +10,8 @@ export const ADDIS: [number, number] = [9.0108, 38.7613]
 
 const TILES = process.env.NEXT_PUBLIC_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 
-export const dot = (color: string, size = 18) =>
-  L.divIcon({ className: "", iconSize: [size, size], html: `<span class="pin" style="width:${size}px;height:${size}px;background:${color}"></span>` })
+export const dot = (color: string, size = 20, className = "") =>
+  L.divIcon({ className, iconSize: [size, size], html: `<span class="pin" style="width:${size}px;height:${size}px;background:${color}"></span>` })
 
 // Leaflet measures its box once, so it has to hear about later changes.
 const KeepSize = () => {
@@ -37,7 +37,7 @@ export const BaseMap = ({
   children?: ReactNode
   scroll?: boolean
 }) => (
-  <MapContainer center={center} zoom={zoom} scrollWheelZoom={scroll} className={clsx("size-full overflow-hidden rounded-xl", className)}>
+  <MapContainer center={center} zoom={zoom} scrollWheelZoom={scroll} className={clsx("size-full overflow-hidden rounded-3xl", className)}>
     <TileLayer url={TILES} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' maxZoom={19} />
     <KeepSize />
     {children}

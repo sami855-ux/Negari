@@ -17,39 +17,39 @@ export const Permissions = () => {
   return (
     <>
       <PageHeader title="Permissions" note="Changes count from the next click. Residents always see and manage only their own reports." />
-      <div className="card overflow-x-auto">
+      <div className="max-w-5xl sm:-mx-4">
         {error ? (
           <Failed error={error} retry={refetch} />
         ) : !data ? (
           <Rows />
         ) : (
-          <table className="w-full table-fixed text-sm sm:text-[15px]">
-            <thead className="border-b border-line text-left">
+          <table className="w-full table-fixed text-[15px] sm:text-base">
+            <thead className="text-left">
               <tr>
-                <th className="py-3.5 pl-4 text-sm font-medium text-muted sm:pl-5">What they can do</th>
+                <th className="sticky top-18 z-10 bg-white py-4 text-[15px] font-medium text-muted sm:pl-4">What they can do</th>
                 {COLUMNS.map((role) => (
-                  <th key={role} className="w-16 py-3.5 text-center text-[13px] font-medium last:w-17 sm:w-36 sm:text-sm">
+                  <th key={role} className="sticky top-18 z-10 w-17 bg-white py-4 text-center text-[13px] font-semibold sm:w-36 sm:text-[15px]">
                     <span className="inline-flex flex-col items-center gap-1.5 sm:flex-row sm:gap-2">
-                      <span className="size-2 rounded-full" style={{ background: ROLES[role].color }} />
+                      <span className="size-2.5 rounded-full" style={{ background: ROLES[role].color }} />
                       {role === "ADMIN" ? "Admin" : ROLES[role].name}
                     </span>
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {PERMISSIONS.map(([name, label]) => (
-                <tr key={name} className="transition-colors hover:bg-[#fafbfb]">
-                  <th scope="row" className="py-3 pl-4 pr-2 text-left font-normal sm:pl-5">
+                <tr key={name} className="transition-colors hover:bg-fill">
+                  <th scope="row" className="rounded-l-2xl py-3.5 pr-3 text-left font-medium sm:pl-4">
                     {label}
                   </th>
                   {COLUMNS.map((role) => {
                     const path = `/policies/${role}`
                     const changing = pending?.path === path ? pending.body.permissions[name] : undefined
                     return (
-                      <td key={role} data-role={role} className="py-3 text-center">
+                      <td key={role} data-role={role} className="py-3.5 text-center align-middle leading-none last:rounded-r-2xl">
                         {role === "ADMIN" && LOCKED.includes(name) ? (
-                          <Lock className="mx-auto size-4 text-muted" aria-label="Always on for administrators" />
+                          <Lock className="mx-auto size-4.5 text-muted" aria-label="Always on for administrators" />
                         ) : (
                           <Toggle
                             aria-label={`${ROLES[role].name}: ${label}`}

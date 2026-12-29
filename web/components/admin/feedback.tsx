@@ -5,7 +5,7 @@ import Link from "next/link"
 import { type FormEvent, useState } from "react"
 import { Bars } from "@/components/charts/bars"
 import { useMe } from "@/components/shell/live"
-import { Avatar, Empty, Failed, PageHeader, Pager, Rows, Segments, Stars } from "@/components/ui/bits"
+import { Avatar, Chips, Empty, Failed, PageHeader, Pager, Rows, Stars } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
 import { Confirm } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/field"
@@ -29,8 +29,8 @@ const Reply = ({ row }: { row: Row }) => {
   }
   if (row.reply && !open) {
     return (
-      <p className="mt-3 rounded-lg bg-wash px-3.5 py-2.5 text-[15px] leading-relaxed">
-        <span className="font-medium">Reply: </span>
+      <p className="mt-3 w-fit rounded-3xl rounded-tl-lg bg-fill px-5 py-3 leading-relaxed">
+        <span className="font-semibold">Reply: </span>
         {row.reply}
       </p>
     )
@@ -68,34 +68,33 @@ export const FeedbackList = () => {
   return (
     <>
       <PageHeader title="Feedback" />
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <section className="card overflow-hidden">
-          <div className="border-b border-line p-3">
-            <Segments
-              label="Rating"
-              value={rating}
-              onChange={(value) => set({ rating: value })}
-              options={[{ value: "", label: "All" }, ...[5, 4, 3, 2, 1].map((stars) => ({ value: String(stars), label: count(stars, "star") }))]}
-            />
-          </div>
+      <div className="grid grid-cols-1 items-start gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section className="min-w-0 max-lg:order-2">
+          <Chips
+            label="Rating"
+            value={rating}
+            onChange={(value) => set({ rating: value })}
+            options={[{ value: "", label: "All" }, ...[5, 4, 3, 2, 1].map((stars) => ({ value: String(stars), label: count(stars, "star") }))]}
+            className="mb-6"
+          />
           {error ? (
             <Failed error={error} retry={refetch} />
           ) : isPending ? (
             <Rows />
           ) : data.data.length ? (
-            <ul className="divide-y divide-line">
+            <ul className="space-y-9">
               {data.data.map((row) => (
-                <li key={row.id} className="flex gap-4 p-5">
+                <li key={row.id} className="group flex gap-4">
                   <Avatar person={row.from} />
                   <div className="min-w-0 grow">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="font-medium">{row.from?.username ?? "Anonymous"}</span>
+                      <span className="font-semibold">{row.from?.username ?? "Anonymous"}</span>
                       <Stars value={row.rating} />
-                      <span className="text-[13px] text-muted">{ago(row.createdAt)}</span>
+                      <span className="text-[15px] text-muted">{ago(row.createdAt)}</span>
                     </div>
-                    {row.comment && <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">{row.comment}</p>}
-                    <p className="mt-1.5 text-sm text-muted">
-                      <Link href={`/reports/${row.report.id}`} className="font-medium text-role hover:underline">
+                    {row.comment && <p className="mt-1.5 max-w-[60ch] text-lg leading-relaxed [overflow-wrap:anywhere]">{row.comment}</p>}
+                    <p className="mt-1.5 text-[15px] text-muted">
+                      <Link href={`/reports/${row.report.id}`} className="font-medium text-ink hover:underline">
                         {row.report.title}
                       </Link>
                       {row.report.assignedToWorker && `, fixed by ${row.report.assignedToWorker.username}`}
@@ -104,7 +103,7 @@ export const FeedbackList = () => {
                   </div>
                   {me.permissions.canManageFeedback && (
                     <Button look="quiet" size="icon" aria-label="Delete feedback" className="text-muted" onClick={() => setRemoving(row.id)}>
-                      <Trash2 className="size-4" />
+                      <Trash2 className="size-4.5" />
                     </Button>
                   )}
                 </li>
@@ -118,16 +117,13 @@ export const FeedbackList = () => {
           <Pager meta={data?.meta} onPage={(next) => set({ page: next })} />
         </section>
         {data && data.meta.count > 0 && (
-          <section className="card p-5">
-            <p className="text-[44px] font-semibold leading-none tracking-[-0.03em]">{data.meta.average!.toFixed(1)}</p>
-            <div className="mb-6 mt-2 flex items-center gap-2 text-sm text-muted">
+          <section className="panel p-7 lg:sticky lg:top-24" aria-label="All ratings">
+            <p className="display text-6xl">{data.meta.average!.toFixed(1)}</p>
+            <div className="mb-5 mt-4 flex items-center gap-3 text-[15px] text-muted">
               <Stars value={data.meta.average!} />
               {count(data.meta.count, "rating")}
             </div>
-            <Bars
-              color="#e0a100"
-              rows={[5, 4, 3, 2, 1].map((stars) => ({ key: String(stars), label: count(stars, "star"), value: data.meta.spread[stars] }))}
-            />
+            <Bars rows={[5, 4, 3, 2, 1].map((stars) => ({ key: String(stars), label: count(stars, "star"), value: data.meta.spread[stars], color: "var(--color-star)" }))} />
           </section>
         )}
       </div>

@@ -26,13 +26,13 @@ const ForgotPasswordPage = () => {
     <>
       <Heading title="Forgot your password?">Enter your email and we will send you a link to choose a new one.</Heading>
       {error && <Note bad>{error.message}</Note>}
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <Input label="Email" type="email" autoComplete="email" required autoFocus value={email} onChange={(event) => setEmail(event.target.value)} />
         <Button type="submit" size="lg" busy={isPending} className="w-full">
           Send the link
         </Button>
       </form>
-      <Link href="/login" className="mt-8 text-[15px] font-medium text-role hover:underline">
+      <Link href="/login" className="mt-9 font-semibold text-role hover:underline">
         Back to sign in
       </Link>
     </>

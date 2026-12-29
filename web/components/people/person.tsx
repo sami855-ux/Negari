@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Bars } from "@/components/charts/bars"
 import { useMe } from "@/components/shell/live"
-import { Avatar, BackLink, Failed, RoleTag, Skeleton, Stars, StatusTag } from "@/components/ui/bits"
+import { Avatar, BackLink, Empty, Failed, RoleTag, Section, Skeleton, Stars, StatusTag } from "@/components/ui/bits"
 import { Button, LinkButton } from "@/components/ui/button"
 import { Confirm } from "@/components/ui/dialog"
 import { Input, Select } from "@/components/ui/field"
+import { ApiError } from "@/lib/api"
 import { ROLES, STATUSES, ago, count, date } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
 import type { Region, Report, Role, Status, User } from "@/lib/types"
@@ -29,6 +30,7 @@ export const PersonDetail = ({ id }: { id: string }) => {
   const save = useSend({ done: "Saved", onDone: () => setAsking(null), refresh: ["/users", "/regions"] })
   const remove = useSend({ done: "Account closed", onDone: () => router.replace("/people"), refresh: ["/users?"] })
 
+  if (error instanceof ApiError && [404, 422].includes(error.status)) return <Empty icon={UserX} title="This person isn't here">The account was closed, or the link is wrong.</Empty>
   if (error) return <Failed error={error} retry={refetch} />
   if (!user) return <Skeleton className="h-96" />
 
@@ -40,35 +42,40 @@ export const PersonDetail = ({ id }: { id: string }) => {
   return (
     <div className="animate-fade">
       <BackLink href="/people">People</BackLink>
-      <header className="mb-6 flex flex-wrap items-center gap-5">
+      <header className="mb-10 flex flex-wrap items-center gap-x-7 gap-y-5">
         <Avatar person={user} size="xl" online={user.isOnline} />
-        <div className="grow">
-          <h1 className="text-[28px] font-semibold leading-tight">{user.username}</h1>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-muted">
+        <div className="min-w-0 grow">
+          <h1 className="display text-[clamp(1.9rem,3.4vw,2.6rem)]">{user.username}</h1>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-muted">
             <RoleTag role={user.role} />
             <span>{user.email ?? "Signs in with Telegram"}</span>
             <span>Joined {date(user.createdAt)}</span>
-            {!user.isActive && <span className="font-medium text-danger">Paused</span>}
+            {user.rating && (
+              <span className="flex items-center gap-2">
+                <Stars value={user.rating.average} />
+                {user.rating.average.toFixed(1)} from {count(user.rating.count, "rating")}
+              </span>
+            )}
+            {!user.isActive && <span className="font-semibold text-danger">Paused</span>}
           </p>
         </div>
         {!isMe && user.isActive && (
           <LinkButton look="plain" href={`/messages?with=${user.id}`}>
-            <MessageSquare className="size-4" />
+            <MessageSquare className="size-4.5" />
             Message
           </LinkButton>
         )}
       </header>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <section className="card overflow-hidden">
-          <h2 className="border-b border-line px-5 py-4 text-lg font-semibold">{user.role === "CITIZEN" ? "Reports sent with their name" : "Latest work"}</h2>
+      <div className="grid grid-cols-1 items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Section title={user.role === "CITIZEN" ? "Reports sent with their name" : "Latest work"} className="min-w-0">
           {user.reports.length ? (
-            <ul className="divide-y divide-line">
+            <ul className="-mx-3">
               {user.reports.map((report) => (
                 <li key={report.id}>
-                  <Link href={`/reports/${report.id}`} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-[#fafbfb]">
-                    <span className="min-w-0 grow">
-                      <span className="block truncate font-medium">{report.title}</span>
-                      <span className="text-[13px] tabular-nums text-muted">
+                  <Link href={`/reports/${report.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-3xl px-3 py-3.5 transition-colors hover:bg-hover focus-visible:-outline-offset-2">
+                    <span className="min-w-0 grow basis-52">
+                      <span className="block truncate font-semibold">{report.title}</span>
+                      <span className="text-[15px] tabular-nums text-muted">
                         {report.code}, {ago(report.createdAt)}
                       </span>
                     </span>
@@ -78,14 +85,14 @@ export const PersonDetail = ({ id }: { id: string }) => {
               ))}
             </ul>
           ) : (
-            <p className="px-5 py-10 text-center text-[15px] text-muted">Nothing yet.</p>
+            <p className="py-6 text-muted">Nothing yet.</p>
           )}
-        </section>
-        <div className="space-y-6">
+        </Section>
+        <div className="space-y-10">
           {can.canEditUsers && !isMe && (
             <form
               key={`${user.role}${user.region?.id}${regions.data?.length}`}
-              className="card space-y-4 p-5"
+              className="panel space-y-5 p-6"
               onSubmit={(event) => {
                 event.preventDefault()
                 const { username, role, regionId } = Object.fromEntries(new FormData(event.currentTarget))
@@ -113,27 +120,19 @@ export const PersonDetail = ({ id }: { id: string }) => {
               </Button>
             </form>
           )}
-          {user.rating && (
-            <section className="card flex items-center gap-3 p-5">
-              <span className="text-2xl font-semibold">{user.rating.average.toFixed(1)}</span>
-              <Stars value={user.rating.average} />
-              <span className="text-sm text-muted">{count(user.rating.count, "rating")}</span>
-            </section>
-          )}
           {statuses.length > 0 && (
-            <section className="card p-5">
-              <h2 className="mb-4 font-semibold">Where they stand</h2>
+            <Section title="Where they stand">
               <Bars rows={statuses.map(([status, value]) => ({ key: status, label: STATUSES[status], value }))} />
-            </section>
+            </Section>
           )}
           {can.canSuspendUsers && !isMe && (
-            <section className="card space-y-2 p-5">
-              <Button look="plain" className="w-full" onClick={() => (user.isActive ? setAsking("pause") : patch({ isActive: true }))} busy={save.isPending && !user.isActive}>
-                {user.isActive ? <Pause className="size-4" /> : <Play className="size-4" />}
+            <section className="flex flex-wrap gap-2 *:grow" aria-label="Account">
+              <Button look="plain" onClick={() => (user.isActive ? setAsking("pause") : patch({ isActive: true }))} busy={save.isPending && !user.isActive}>
+                {user.isActive ? <Pause className="size-4.5" /> : <Play className="size-4.5" />}
                 {user.isActive ? "Pause account" : "Restore account"}
               </Button>
-              <Button look="quiet" className="w-full !text-danger" onClick={() => setAsking("remove")}>
-                <UserX className="size-4" />
+              <Button look="plain" className="!text-danger" onClick={() => setAsking("remove")}>
+                <UserX className="size-4.5" />
                 Close account
               </Button>
             </section>

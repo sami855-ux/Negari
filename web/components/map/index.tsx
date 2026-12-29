@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic"
 import { Skeleton } from "@/components/ui/bits"
 
-const loading = () => <Skeleton className="size-full min-h-60 rounded-xl" />
+const loading = () => <Skeleton className="size-full min-h-52" />
 
 export const ReportMap = dynamic(() => import("./report-map"), { ssr: false, loading })
 export const PlacePicker = dynamic(() => import("./place-picker"), { ssr: false, loading })

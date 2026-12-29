@@ -38,11 +38,11 @@ export const LoginForm = ({ note, goal }: { note: string | null; goal: string })
       <Heading title="Sign in" />
       {note && !error && <Note>{note}</Note>}
       {error && <Note bad>{error}</Note>}
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <Input label="Email" name="email" type="email" autoComplete="email" required autoFocus />
         <PasswordInput label="Password" name="password" autoComplete="current-password" required />
-        <p className="text-right text-sm">
-          <Link href="/forgot-password" className="font-medium text-role hover:underline">
+        <p className="text-right text-[15px]">
+          <Link href="/forgot-password" className="font-semibold text-role hover:underline">
             Forgot your password?
           </Link>
         </p>
@@ -51,9 +51,9 @@ export const LoginForm = ({ note, goal }: { note: string | null; goal: string })
         </Button>
       </form>
       <OtherWays goal={goal} />
-      <p className="mt-8 text-[15px] text-muted">
+      <p className="mt-9 text-muted">
         New here?{" "}
-        <Link href="/signup" className="font-medium text-role hover:underline">
+        <Link href="/signup" className="font-semibold text-role hover:underline">
           Create an account
         </Link>
       </p>

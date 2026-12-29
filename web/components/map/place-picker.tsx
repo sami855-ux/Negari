@@ -29,7 +29,7 @@ const Follow = ({ value, onChange }: { value: Spot | null; onChange: (spot: Spot
 }
 
 const PlacePicker = ({ value, onChange }: { value: Spot | null; onChange: (spot: Spot) => void }) => {
-  const icon = useMemo(() => dot("#0b7a4b", 26), [])
+  const icon = useMemo(() => dot("#0b7a4b", 30), [])
   return (
     <BaseMap center={value ? [value.latitude, value.longitude] : ADDIS} className="cursor-crosshair">
       <Follow value={value} onChange={onChange} />

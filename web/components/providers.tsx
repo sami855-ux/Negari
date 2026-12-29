@@ -1,8 +1,10 @@
 "use client"
 
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { TriangleAlert } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Toaster } from "sonner"
+import { Done } from "@/components/done"
 import { ApiError } from "@/lib/api"
 import { loadPage } from "@/lib/navigate"
 
@@ -24,10 +26,18 @@ export const Providers = ({ children }: { children: ReactNode }) => {
     <QueryClientProvider client={client}>
       {children}
       <Toaster
-        position="bottom-right"
+        position="top-center"
+        offset={20}
+        gap={10}
         toastOptions={{
-          classNames: { toast: "!rounded-xl !border-line !font-sans !text-ink !shadow-lg", description: "!text-muted" },
+          classNames: {
+            toast: "!rounded-3xl !border-0 !px-5 !py-4 !font-sans !text-[15px] !text-ink !shadow-float",
+            title: "!font-semibold",
+            description: "!text-muted",
+            actionButton: "!h-9 !rounded-full !bg-role !px-4 !font-semibold",
+          },
         }}
+        icons={{ success: <Done className="size-6 text-citizen" />, error: <TriangleAlert className="size-5 text-danger" /> }}
       />
     </QueryClientProvider>
   )

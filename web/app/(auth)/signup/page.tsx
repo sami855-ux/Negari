@@ -23,7 +23,7 @@ const SignupPage = () => {
     <>
       <Heading title="Create your account">Report problems near you and hear back when they are fixed.</Heading>
       {error && !hasFields && <Note bad>{error.message}</Note>}
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <Input label="Your name" name="username" autoComplete="name" required error={fields.username} />
         <Input label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
         <PasswordInput
@@ -40,9 +40,9 @@ const SignupPage = () => {
         </Button>
       </form>
       <OtherWays />
-      <p className="mt-8 text-[15px] text-muted">
+      <p className="mt-9 text-muted">
         Already have one?{" "}
-        <Link href="/login" className="font-medium text-role hover:underline">
+        <Link href="/login" className="font-semibold text-role hover:underline">
           Sign in
         </Link>
       </p>

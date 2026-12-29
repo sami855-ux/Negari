@@ -5,12 +5,12 @@
 @theme {
   --font-sans: "Inter Variable", "Noto Sans Ethiopic Variable", system-ui, sans-serif;
 
-  --color-paper: #f7f8f8;
-  --color-card: #ffffff;
-  --color-ink: #14181b;
-  --color-muted: #59636a;
-  --color-line: #e2e6e8;
-  --color-wash: #eff1f2;
+  --color-ink: #0f1214;
+  --color-muted: #566066;
+  --color-faint: #7b858b;
+  --color-line: #e6eaeb;
+  --color-fill: #f4f6f6;
+  --color-press: #e8ecec;
 
   --color-citizen: #0b7a4b;
   --color-worker: #c2570c;
@@ -18,19 +18,34 @@
   --color-admin: #6b3fd4;
 
   --color-danger: #b4232c;
-  --color-danger-soft: #fcecec;
+  --color-danger-soft: #fdeeee;
   --color-warn: #8a5a00;
   --color-warn-soft: #fdf3dc;
+  --color-star: #e0a100;
 
-  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  /* Only things that lie above others have a shadow. */
+  --shadow-float: 0 12px 44px -10px rgb(15 18 20 / 0.24), 0 2px 8px rgb(15 18 20 / 0.05);
+  --shadow-lift: 0 2px 10px rgb(15 18 20 / 0.08);
+
+  --animate-flow: flow 420ms linear infinite;
+  --animate-rise: rise 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-fade: fade 0.2s ease-out both;
   --animate-pop: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-slide: slide 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @theme inline {
   --color-role: var(--role);
   --color-role-deep: var(--role-deep);
   --color-role-soft: var(--role-soft);
+  --color-field: var(--field);
+  --color-hover: var(--hover);
+}
+
+/* Fields and hovered rows stand out from white pages and from filled panels alike. */
+:root {
+  --field: #f4f6f6;
+  --hover: #f4f6f6;
 }
 
 /* The page takes the color of whoever is signed in, dialogs and menus included. */
@@ -63,10 +78,11 @@
   html {
     color-scheme: light;
     scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
     -webkit-text-size-adjust: 100%;
   }
   body {
-    background: var(--color-paper);
+    background: #fff;
     color: var(--color-ink);
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
@@ -74,7 +90,7 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   button:not(:disabled),
@@ -90,10 +106,21 @@
   }
 }
 
-@utility card {
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
+@utility panel {
+  --field: #fff;
+  --hover: #e8ecec;
+  background: var(--color-fill);
+  border-radius: 1.75rem;
+}
+
+@utility display {
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.045em;
+}
+
+@utility no-bar {
+  scrollbar-width: none;
 }
 
 @utility stagger {
@@ -108,6 +135,12 @@
   }
   & > :nth-child(n + 4) {
     animation-delay: 120ms;
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -28;
   }
 }
 
@@ -126,6 +159,34 @@
   from {
     opacity: 0;
     transform: scale(0.97);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(calc(100% + 1rem));
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+  70% {
+    scale: 1.12;
   }
 }
 @keyframes trail-draw {
@@ -155,15 +216,44 @@
   background: #e9edee;
   z-index: 0;
 }
-.leaflet-control-attribution {
+.leaflet-control-attribution.leaflet-control-attribution {
+  margin: 0 10px 8px 0;
+  padding: 1px 8px;
+  border-radius: 99px;
   font-size: 11px;
 }
+.leaflet-top.leaflet-left {
+  right: 0;
+  left: auto;
+}
+.leaflet-bar.leaflet-bar {
+  margin: 14px 14px 0 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  box-shadow: var(--shadow-float);
+}
+.leaflet-bar.leaflet-bar a {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  color: var(--color-ink);
+  font: 400 20px/38px var(--font-sans);
+  text-indent: 0;
+}
 .leaflet-popup-content-wrapper {
-  border-radius: 10px;
-  box-shadow: 0 6px 24px rgb(20 24 27 / 0.16);
+  border-radius: 20px;
+  box-shadow: var(--shadow-float);
+}
+.leaflet-popup-tip-container {
+  display: none;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  top: 8px;
+  right: 8px;
 }
 .leaflet-popup-content {
-  margin: 12px 14px;
+  margin: 16px 34px 16px 18px;
   line-height: 1.45;
 }
 .pin {
@@ -171,5 +261,12 @@
   place-items: center;
   border: 3px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 1px 5px rgb(20 24 27 / 0.4);
+  box-shadow: 0 2px 8px rgb(15 18 20 / 0.32);
+  transition: scale 0.18s ease-out;
+}
+.leaflet-marker-icon:is(:hover, .is-active) {
+  z-index: 9999 !important;
+}
+.leaflet-marker-icon:is(:hover, .is-active) .pin {
+  scale: 1.5;
 }

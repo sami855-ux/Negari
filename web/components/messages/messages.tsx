@@ -22,20 +22,20 @@ const NewMessage = ({ open, onClose, onPick }: { open: boolean; onClose: () => v
   return (
     <Dialog open={open} onClose={onClose} title="New message">
       <SearchInput value={q} onChange={setQ} placeholder="Find a person" />
-      <ul className="mt-3 max-h-80 overflow-y-auto">
+      <ul className="-mx-3 mt-3 max-h-96 overflow-y-auto">
         {data?.map((person) => (
           <li key={person.id}>
-            <button type="button" onClick={() => onPick(person.id)} className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left hover:bg-wash">
+            <button type="button" onClick={() => onPick(person.id)} className="flex w-full items-center gap-4 rounded-3xl p-3 text-left hover:bg-fill">
               <Avatar person={person} online={person.isOnline} />
               <span>
-                <span className="block font-medium leading-tight">{person.username}</span>
+                <span className="block font-semibold leading-tight">{person.username}</span>
                 <RoleTag role={person.role} />
               </span>
             </button>
           </li>
         ))}
         {data?.length === 0 && (
-          <li className="px-2.5 py-6 text-center text-[15px] text-muted">{q ? "Nobody by that name." : "You can write to the people who work on your reports."}</li>
+          <li className="px-3 py-8 text-center text-muted">{q ? "Nobody by that name." : "You can write to the people who work on your reports."}</li>
         )}
       </ul>
     </Dialog>
@@ -46,17 +46,17 @@ const Bubble = ({ message, onPhoto, onDelete }: { message: Message; onPhoto: (im
   <div className={clsx("group flex items-end gap-2", message.isMine && "flex-row-reverse")}>
     <div
       className={clsx(
-        "max-w-[min(34rem,80%)] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere]",
-        message.isMine ? "rounded-br-md bg-role text-white" : "rounded-bl-md bg-wash"
+        "max-w-[min(34rem,82%)] rounded-3xl px-4.5 py-3 leading-relaxed [overflow-wrap:anywhere]",
+        message.isMine ? "rounded-br-lg bg-role text-white" : "rounded-bl-lg bg-white"
       )}
     >
       {message.image && (
-        <button type="button" onClick={() => onPhoto(message.image!)} aria-label="Open photo" className="my-1 block">
-          <img src={message.image} alt="" className="max-h-64 rounded-lg" />
+        <button type="button" onClick={() => onPhoto(message.image!)} aria-label="Open photo" className="-mx-2 my-1 block rounded-2xl">
+          <img src={message.image} alt="" className="max-h-72 rounded-2xl" />
         </button>
       )}
       {message.text && <p className="whitespace-pre-line">{message.text}</p>}
-      <p className={clsx("mt-0.5 flex items-center justify-end gap-1 text-xs tabular-nums", message.isMine ? "text-white/75" : "text-muted")}>
+      <p className={clsx("mt-0.5 flex items-center justify-end gap-1 text-xs tabular-nums", message.isMine ? "text-white/80" : "text-muted")}>
         {clock(message.createdAt)}
         {message.isMine && message.isRead && <CheckCheck className="size-3.5" aria-label="Read" />}
       </p>
@@ -66,7 +66,7 @@ const Bubble = ({ message, onPhoto, onDelete }: { message: Message; onPhoto: (im
         type="button"
         onClick={onDelete}
         aria-label="Delete message"
-        className="grid size-8 place-items-center rounded-lg text-muted opacity-0 transition-opacity hover:bg-wash hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+        className="grid size-9 place-items-center rounded-full text-muted opacity-0 transition-opacity hover:bg-white hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
       >
         <Trash2 className="size-4" />
       </button>
@@ -148,7 +148,7 @@ const Chat = ({ userId, onBack }: { userId: string; onBack: () => void }) => {
   const other = data?.with
   return (
     <>
-      <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+      <header className="flex items-center gap-3.5 px-5 py-4">
         <Button look="quiet" size="icon" onClick={onBack} aria-label="Back to all messages" className="-ml-2 md:hidden">
           <ChevronLeft className="size-5" />
         </Button>
@@ -156,8 +156,8 @@ const Chat = ({ userId, onBack }: { userId: string; onBack: () => void }) => {
           <>
             <Avatar person={other} online={other.isOnline} />
             <div>
-              <p className="font-medium leading-tight">{other.username}</p>
-              <p className="text-[13px] text-muted">
+              <p className="font-semibold leading-tight">{other.username}</p>
+              <p className="text-[15px] text-muted">
                 {ROLES[other.role].name}
                 {other.isOnline ? ", online" : other.lastSeen ? `, last here ${ago(other.lastSeen)}` : ""}
               </p>
@@ -167,13 +167,13 @@ const Chat = ({ userId, onBack }: { userId: string; onBack: () => void }) => {
           <Skeleton className="h-9 w-40" />
         )}
       </header>
-      <div className="grow space-y-2 overflow-y-auto px-4 py-5">
-        {messages?.length === 0 && <p className="py-10 text-center text-[15px] text-muted">Say hello to {other?.username}.</p>}
+      <div className="grow space-y-2 overflow-y-auto px-4 py-3 sm:px-5">
+        {messages?.length === 0 && <p className="py-10 text-center text-muted">Say hello to {other?.username}.</p>}
         {messages?.map((message, index) => {
           const isNewDay = date(message.createdAt) !== (messages[index - 1] && date(messages[index - 1].createdAt))
           return (
             <div key={message.id} className="space-y-2">
-              {isNewDay && <p className="py-2 text-center text-[13px] text-muted">{date(message.createdAt)}</p>}
+              {isNewDay && <p className="py-3 text-center text-sm text-muted">{date(message.createdAt)}</p>}
               <Bubble
                 message={message}
                 onPhoto={(image) => setViewing({ images: [image], index: 0 })}
@@ -182,20 +182,27 @@ const Chat = ({ userId, onBack }: { userId: string; onBack: () => void }) => {
             </div>
           )
         })}
-        {isTyping && <p className="animate-fade text-sm text-muted">{other?.username.split(" ")[0]} is writing</p>}
+        {isTyping && (
+          <p className="flex w-fit animate-pop items-center gap-1.5 rounded-3xl rounded-bl-lg bg-white px-5 py-4" role="status">
+            <span className="sr-only">{other?.username.split(" ")[0]} is writing</span>
+            {[0, 1, 2].map((dot) => (
+              <span key={dot} className="size-2 animate-bounce rounded-full bg-faint" style={{ animationDelay: `${dot * 120}ms` }} aria-hidden />
+            ))}
+          </p>
+        )}
         <div ref={end} />
       </div>
-      <form onSubmit={submit} className="border-t border-line p-3">
+      <form onSubmit={submit} className="p-3">
         {photo && (
-          <p className="mb-2 flex items-center gap-2 rounded-lg bg-wash px-3 py-2 text-sm">
+          <p className="mb-2 flex items-center gap-3 rounded-3xl bg-white px-5 py-3 text-[15px]">
             <span className="grow truncate">{photo.name}</span>
             <button type="button" onClick={() => setPhoto(null)} aria-label="Remove photo">
               <X className="size-4" />
             </button>
           </p>
         )}
-        <div className="flex items-end gap-2">
-          <label className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-wash hover:text-ink has-focus-visible:outline-2 has-focus-visible:outline-role">
+        <div className="flex items-end gap-1 rounded-[1.75rem] bg-white p-1.5 has-[textarea:focus]:shadow-lift">
+          <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-fill hover:text-ink has-focus-visible:outline-2 has-focus-visible:outline-role">
             <ImagePlus className="size-5" aria-hidden />
             <input
               type="file"
@@ -217,9 +224,9 @@ const Chat = ({ userId, onBack }: { userId: string; onBack: () => void }) => {
             maxLength={4000}
             placeholder="Write a message"
             aria-label="Message"
-            className="field-sizing-content max-h-36 min-h-10 grow resize-none rounded-lg border border-line px-3 py-2 text-[15px] leading-relaxed focus:border-role focus:outline-none"
+            className="field-sizing-content max-h-40 min-h-11 min-w-0 grow resize-none bg-transparent px-2 py-2.5 leading-normal placeholder:text-faint focus:outline-none"
           />
-          <Button type="submit" size="icon" className="!size-10" busy={isPending} disabled={!text.trim() && !photo} aria-label="Send">
+          <Button type="submit" size="icon" className="!size-11" busy={isPending} disabled={!text.trim() && !photo} aria-label="Send">
             {!isPending && <SendHorizontal className="size-4.5" />}
           </Button>
         </div>
@@ -240,37 +247,35 @@ export const Messages = () => {
     <>
       <PageHeader title="Messages">
         <Button onClick={() => setIsNew(true)}>
-          <PenLine className="size-4" />
+          <PenLine className="size-4.5" />
           New message
         </Button>
       </PageHeader>
-      <div className="card grid grid-cols-1 h-[calc(100dvh-11.5rem)] min-h-105 overflow-hidden md:grid-cols-[19rem_minmax(0,1fr)]">
-        <div className={clsx("min-h-0 flex-col border-line md:flex md:border-r", selected ? "hidden" : "flex")}>
-          <div className="border-b border-line p-3">
-            <SearchInput value={q} onChange={setQ} placeholder="Find a conversation" />
-          </div>
+      <div className="grid h-[calc(100dvh-20.5rem)] min-h-105 grid-cols-1 gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:h-[calc(100dvh-15rem)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className={clsx("min-h-0 flex-col md:flex", selected ? "hidden" : "flex")}>
+          <SearchInput value={q} onChange={setQ} placeholder="Find a conversation" className="mb-3" />
           {error ? (
             <Failed error={error} retry={refetch} />
           ) : !talks ? (
             <Rows count={4} />
           ) : talks.length ? (
-            <ul className="min-h-0 grow overflow-y-auto p-2">
+            <ul className="-mx-2 min-h-0 grow space-y-1 overflow-y-auto">
               {talks.map((talk) => (
                 <li key={talk.id}>
                   <button
                     type="button"
                     onClick={() => set({ with: talk.with.id })}
                     aria-current={selected === talk.with.id}
-                    className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition-colors hover:bg-wash aria-[current=true]:bg-role-soft"
+                    className="flex w-full items-center gap-4 rounded-3xl p-3 text-left transition-colors hover:bg-hover focus-visible:-outline-offset-2 aria-[current=true]:bg-role-soft"
                   >
-                    <Avatar person={talk.with} online={talk.with.isOnline} />
+                    <Avatar person={talk.with} size="lg" online={talk.with.isOnline} />
                     <span className="min-w-0 grow">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-medium">{talk.with.username}</span>
-                        <span className="shrink-0 text-xs text-muted">{ago(talk.last.createdAt)}</span>
+                        <span className="truncate font-semibold">{talk.with.username}</span>
+                        <span className="shrink-0 text-sm text-muted">{ago(talk.last.createdAt)}</span>
                       </span>
                       <span className="flex items-center justify-between gap-2">
-                        <span className={clsx("truncate text-sm", talk.unread ? "font-medium" : "text-muted")}>
+                        <span className={clsx("truncate text-[15px]", talk.unread ? "font-medium" : "text-muted")}>
                           {talk.last.isMine && "You: "}
                           {talk.last.text ?? "Photo"}
                         </span>
@@ -287,7 +292,7 @@ export const Messages = () => {
             <Empty icon={MessageSquare} title={q ? "No match" : "No messages yet"} />
           )}
         </div>
-        <div className={clsx("min-h-0 min-w-0 flex-col", selected ? "flex" : "hidden md:flex")}>
+        <div className={clsx("panel min-h-0 min-w-0 flex-col overflow-hidden", selected ? "flex" : "hidden md:flex")}>
           {selected ? (
             <Chat key={selected} userId={selected} onBack={() => set({ with: null })} />
           ) : (

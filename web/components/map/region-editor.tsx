@@ -21,7 +21,7 @@ const RegionEditor = ({
   onChange: (corners: Corner[]) => void
   others: Region[]
 }) => {
-  const icon = useMemo(() => dot("#6b3fd4", 16), [])
+  const icon = useMemo(() => dot("#6b3fd4", 18), [])
   const start = corners[0] ?? ADDIS
   return (
     <BaseMap center={start} zoom={12} className="cursor-crosshair">

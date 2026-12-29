@@ -7,12 +7,15 @@ import { toast } from "sonner"
 import { ApiError, api, request } from "./api"
 import type { PageMeta } from "./types"
 
-export const useGet = <T>(path: string | null, options: { refetchInterval?: number } = {}) =>
+type GetOptions = { refetchInterval?: number; keep?: boolean }
+
+export const useGet = <T>(path: string | null, { refetchInterval, keep }: GetOptions = {}) =>
   useQuery({
     queryKey: [path],
     queryFn: ({ signal }) => api<T>(path!, { signal }),
     enabled: path !== null,
-    ...options,
+    refetchInterval,
+    placeholderData: keep ? keepPreviousData : undefined,
   })
 
 export const useList = <T, M = PageMeta>(path: string | null) =>

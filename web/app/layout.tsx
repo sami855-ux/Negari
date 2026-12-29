@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Report a problem in your neighborhood and follow it until it is fixed.",
 }
 
-export const viewport: Viewport = { themeColor: "#f7f8f8" }
+export const viewport: Viewport = { themeColor: "#ffffff" }
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
   <html lang="en">

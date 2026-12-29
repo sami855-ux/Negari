@@ -1,34 +1,14 @@
 import clsx from "clsx"
-import { EVENTS, ROLES, type StepState, dateTime, trailSteps } from "@/lib/format"
-import type { Report, TrailEvent } from "@/lib/types"
+import { Check, TriangleAlert } from "lucide-react"
+import { EVENTS, ROLES, type StepState, dateTime } from "@/lib/format"
+import type { TrailEvent } from "@/lib/types"
 
-// The small version for lists: one bar per step, in the color of whoever does that step.
-export const TrailBar = ({ report }: { report: Pick<Report, "status" | "worker" | "confirmedAt"> }) => {
-  const steps = trailSteps(report)
-  const now = steps.find(({ state }) => state === "now")
-  const isStopped = report.status === "REJECTED"
-  return (
-    <span className="flex w-28 gap-0.75" role="img" aria-label={isStopped ? "Declined" : `Step: ${now?.label}`}>
-      {steps.map(({ label, role, state }) => (
-        <span
-          key={label}
-          className="h-1.5 flex-1 rounded-full"
-          style={{ background: isStopped ? (state === "next" ? "#e2e6e8" : "#b9c1c6") : state === "next" ? "#e2e6e8" : ROLES[role].color }}
-        />
-      ))}
-    </span>
-  )
-}
-
-export const TrailSteps = ({ steps }: { steps: StepState[] }) => (
+export const TrailSteps = ({ steps, rest = "#fff", labels }: { steps: StepState[]; rest?: string; labels?: boolean }) => (
   <ol className="grid grid-cols-6 gap-1.5">
     {steps.map(({ label, role, state }) => (
-      <li key={label} className={clsx("text-[12px] leading-tight sm:text-[13px]", state === "next" && "text-muted")} aria-current={state === "now" ? "step" : undefined}>
-        <span
-          className="mb-2 block h-1.5 rounded-full transition-colors duration-500"
-          style={{ background: state === "next" ? "#e2e6e8" : ROLES[role].color }}
-        />
-        <span className={clsx("hidden sm:block", state === "now" && "!block whitespace-nowrap font-semibold")}>{label}</span>
+      <li key={label} className={clsx("text-sm leading-tight", state === "next" && "opacity-60")} aria-current={state === "now" ? "step" : undefined}>
+        <span className="block h-1.5 rounded-full transition-colors duration-500" style={{ background: state === "next" ? rest : ROLES[role].color }} />
+        <span className={clsx(labels ? "mt-2.5 hidden sm:block" : "sr-only", labels && state === "now" && "!block whitespace-nowrap font-semibold")}>{label}</span>
       </li>
     ))}
   </ol>
@@ -36,40 +16,42 @@ export const TrailSteps = ({ steps }: { steps: StepState[] }) => (
 
 const roleOf = ({ role, type }: TrailEvent) => (type === "ESCALATED" || !role ? null : ROLES[role])
 
-export const Trail = ({ events, onPhoto }: { events: TrailEvent[]; onPhoto?: (images: string[], index: number) => void }) => (
+type Props = { events: TrailEvent[]; next?: StepState[]; onPhoto?: (images: string[], index: number) => void }
+
+/** Everything that happened, then the steps that are still to come. */
+export const Trail = ({ events, next = [], onPhoto }: Props) => (
   <ol>
     {events.map((event, index) => {
       const role = roleOf(event)
-      const color = role?.color ?? "#b4232c"
-      const next = events[index + 1]
-      const isLast = !next
+      const color = role?.color ?? "var(--color-danger)"
+      const hasLine = index < events.length - 1 || next.length > 0
+      const Icon = role ? Check : TriangleAlert
       return (
         <li key={event.id} className="relative flex gap-4 pb-6 last:pb-0">
-          {!isLast && (
+          {hasLine && (
             <span
-              className="absolute bottom-0 left-[7px] top-4 w-0.5 origin-top animate-[trail-draw_0.4s_ease-out_both]"
-              style={{ background: color, animationDelay: `${index * 60}ms` }}
+              className="absolute bottom-1 left-[13px] top-8 w-0.5 origin-top animate-[trail-draw_0.4s_ease-out_both] rounded-full"
+              style={{ background: index < events.length - 1 ? color : "#dde2e4", animationDelay: `${index * 60}ms` }}
               aria-hidden
             />
           )}
-          <span
-            className={clsx("relative mt-0.5 size-4 shrink-0 rounded-full border-[3px] border-white", isLast && "animate-[trail-now_2.4s_ease-in-out_3]")}
-            style={{ background: color, boxShadow: `0 0 0 1.5px ${color}` }}
-            aria-hidden
-          />
-          <div className="min-w-0 grow">
-            <p className="font-medium leading-tight">{EVENTS[event.type]}</p>
-            <p className="mt-1 text-[13px] text-muted">
-              {[event.actor?.username, role?.name].filter(Boolean).join(", ")}
-              {(event.actor || role) && <br />}
-              <time dateTime={event.createdAt}>{dateTime(event.createdAt)}</time>
+          <span className="grid size-7 shrink-0 place-items-center rounded-full text-white" style={{ background: color }} aria-hidden>
+            <Icon className="size-4" strokeWidth={2.75} />
+          </span>
+          <div className="min-w-0 grow pt-0.5">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="font-semibold">{EVENTS[event.type]}</span>
+              <time dateTime={event.createdAt} className="text-sm text-muted">
+                {dateTime(event.createdAt)}
+              </time>
             </p>
-            {event.note && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]">{event.note}</p>}
+            <p className="text-sm text-muted">{[event.actor?.username, role?.name].filter(Boolean).join(", ")}</p>
+            {event.note && <p className="mt-1.5 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{event.note}</p>}
             {Boolean(event.images?.length) && (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {event.images!.map((image, photo) => (
-                  <button key={image} type="button" onClick={() => onPhoto?.(event.images!, photo)} aria-label="Open photo">
-                    <img src={image} alt="" loading="lazy" className="size-16 rounded-lg object-cover" />
+                  <button key={image} type="button" onClick={() => onPhoto?.(event.images!, photo)} aria-label="Open photo" className="rounded-2xl">
+                    <img src={image} alt="" loading="lazy" className="size-18 rounded-2xl object-cover" />
                   </button>
                 ))}
               </div>
@@ -78,5 +60,12 @@ export const Trail = ({ events, onPhoto }: { events: TrailEvent[]; onPhoto?: (im
         </li>
       )
     })}
+    {next.map(({ label }, index) => (
+      <li key={label} className="relative flex gap-4 pb-6 text-muted last:pb-0">
+        {index < next.length - 1 && <span className="absolute bottom-1 left-[13px] top-8 w-0.5 rounded-full bg-[#dde2e4]" aria-hidden />}
+        <span className="size-7 shrink-0 rounded-full border-2 border-[#dde2e4]" aria-hidden />
+        <p className="pt-0.5">{label}</p>
+      </li>
+    ))}
   </ol>
 )

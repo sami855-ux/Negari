@@ -1,12 +1,13 @@
 "use client"
 
 import { Hexagon, Pencil, Plus, Trash2 } from "lucide-react"
+import Link from "next/link"
 import { type FormEvent, useState } from "react"
 import { RegionEditor, ReportMap } from "@/components/map"
 import type { Corner } from "@/components/map/region-editor"
 import { Avatar, Empty, Failed, PageHeader, Skeleton } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
-import { Confirm, Dialog } from "@/components/ui/dialog"
+import { Confirm, Dialog, DialogActions } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/field"
 import { count } from "@/lib/format"
 import { useGet, useList, useSend } from "@/lib/hooks"
@@ -30,28 +31,28 @@ const RegionForm = ({ region, others, onClose }: { region: Region | null; others
     <form onSubmit={submit} className="space-y-5">
       <Input label="Name" name="name" defaultValue={region?.name} maxLength={80} required error={fields.name} />
       <div>
-        <div className="mb-1.5 flex items-center justify-between gap-4 text-sm">
+        <div className="mb-2 flex items-center justify-between gap-4 text-[15px]">
           <span className="font-medium">Area</span>
           {corners.length > 0 && (
-            <button type="button" onClick={() => setCorners([])} className="font-medium text-role hover:underline">
+            <button type="button" onClick={() => setCorners([])} className="font-semibold text-role hover:underline">
               Start over
             </button>
           )}
         </div>
-        <div className="h-80">
+        <div className="h-88">
           <RegionEditor corners={corners} onChange={setCorners} others={others} />
         </div>
-        <p className="mt-1.5 text-[13px] text-muted">
+        <p className="mt-2 text-sm text-muted">
           {corners.length < 3 ? "Click the map to mark the corners, one after another." : "Drag a corner to move it. Click it to remove it."}
         </p>
       </div>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Officers</legend>
+        <legend className="mb-2 text-[15px] font-medium">Officers</legend>
         <div className="flex flex-wrap gap-2">
           {officers.data?.data.map((officer) => (
             <label
               key={officer.id}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border border-line py-1.5 pl-2 pr-3 text-[15px] hover:bg-wash has-checked:border-role has-checked:bg-role-soft has-focus-visible:outline-2 has-focus-visible:outline-role"
+              className="flex cursor-pointer items-center gap-2.5 rounded-full bg-field py-1.5 pl-1.5 pr-5 font-medium transition-colors hover:bg-press has-checked:bg-role has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-role"
             >
               <input type="checkbox" className="sr-only" checked={officerIds.includes(officer.id)} onChange={() => toggle(officer.id)} />
               <Avatar person={officer} size="sm" />
@@ -60,16 +61,13 @@ const RegionForm = ({ region, others, onClose }: { region: Region | null; others
           ))}
           {officers.data?.data.length === 0 && <p className="text-[15px] text-muted">No officers yet. Invite one under People.</p>}
         </div>
-        <p className="mt-1.5 text-[13px] text-muted">New reports from this area go to whoever has the least to do.</p>
+        <p className="mt-2 text-sm text-muted">New reports from this area go to whoever has the least to do.</p>
       </fieldset>
-      <div className="flex justify-end gap-2">
-        <Button look="plain" onClick={onClose}>
-          Cancel
-        </Button>
+      <DialogActions onClose={onClose}>
         <Button type="submit" busy={isPending} disabled={corners.length < 3}>
           {region ? "Save" : "Add region"}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   )
 }
@@ -83,7 +81,7 @@ export const Regions = () => {
     <>
       <PageHeader title="Regions">
         <Button onClick={() => setEditing("new")}>
-          <Plus className="size-4" />
+          <Plus className="size-4.5" />
           Add region
         </Button>
       </PageHeader>
@@ -92,41 +90,46 @@ export const Regions = () => {
       ) : !data ? (
         <Skeleton className="h-96" />
       ) : data.length ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <div className="card order-2 h-120 overflow-hidden lg:order-1">
-            <ReportMap points={[]} regions={data} className="!rounded-none" />
-          </div>
-          <ul className="card order-1 divide-y divide-line lg:order-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[25rem_minmax(0,1fr)]">
+          <ul className="stagger space-y-3 max-lg:order-2">
             {data.map((region) => (
-              <li key={region.id} className="flex items-start gap-3 p-4">
-                <div className="min-w-0 grow">
-                  <p className="font-medium">{region.name}</p>
-                  <p className="mt-0.5 text-sm text-muted">
-                    {count(region.openReports, "open report")}, {count(region.workers.length, "worker")}
-                  </p>
-                  <p className={`mt-2 flex items-center gap-2 text-sm ${region.officers.length ? "" : "text-danger"}`}>
-                    {region.officers.map((officer) => (
-                      <Avatar key={officer.id} person={officer} size="sm" />
-                    ))}
-                    <span className="truncate">{region.officers.length ? region.officers.map(({ username }) => username).join(", ") : "No officer. Reports go to the nearest region."}</span>
-                  </p>
+              <li key={region.id} className="panel p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-semibold">{region.name}</h2>
+                    <p className="mt-0.5 text-[15px] text-muted">
+                      <Link href={`/reports?regionId=${region.id}`} className="hover:underline">
+                        {count(region.openReports, "open report")}
+                      </Link>
+                      , {count(region.workers.length, "worker")}
+                    </p>
+                  </div>
+                  <div className="-mr-2 -mt-1 flex">
+                    <Button look="quiet" size="icon" aria-label={`Edit ${region.name}`} onClick={() => setEditing(region)}>
+                      <Pencil className="size-4.5" />
+                    </Button>
+                    <Button look="quiet" size="icon" aria-label={`Remove ${region.name}`} onClick={() => setRemoving(region)}>
+                      <Trash2 className="size-4.5" />
+                    </Button>
+                  </div>
                 </div>
-                <Button look="quiet" size="icon" aria-label={`Edit ${region.name}`} onClick={() => setEditing(region)}>
-                  <Pencil className="size-4" />
-                </Button>
-                <Button look="quiet" size="icon" aria-label={`Remove ${region.name}`} onClick={() => setRemoving(region)}>
-                  <Trash2 className="size-4" />
-                </Button>
+                <p className={`mt-4 flex items-center gap-2.5 text-[15px] ${region.officers.length ? "" : "text-danger"}`}>
+                  {region.officers.map((officer) => (
+                    <Avatar key={officer.id} person={officer} size="sm" />
+                  ))}
+                  <span>{region.officers.length ? region.officers.map(({ username }) => username).join(", ") : "No officer. Reports go to the nearest region."}</span>
+                </p>
               </li>
             ))}
           </ul>
+          <div className="h-[45dvh] min-h-72 lg:sticky lg:top-24 lg:h-[calc(100dvh-12rem)]">
+            <ReportMap points={[]} regions={data} className="!rounded-4xl" />
+          </div>
         </div>
       ) : (
-        <div className="card">
-          <Empty icon={Hexagon} title="No regions yet">
-            Draw the areas you look after. Each report then finds its officer by itself.
-          </Empty>
-        </div>
+        <Empty icon={Hexagon} title="No regions yet">
+          Draw the areas you look after. Each report then finds its officer by itself.
+        </Empty>
       )}
       <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === "new" ? "Add region" : "Edit region"} wide>
         {editing && (

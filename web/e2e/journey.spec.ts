@@ -4,14 +4,15 @@ test("a report travels from a resident to an officer, a worker and back", async 
   const title = `Broken bench ${Date.now()}`
   const hana = await as("hana")
   await hana.goto("/reports/new")
-  await hana.getByLabel("Title").fill(title)
-  await hana.getByLabel("Description").fill("Two boards are missing and nails stick out.")
+  await hana.getByLabel("What is wrong?").fill(`${title}. Two boards are missing and nails stick out.`)
   await hana.locator("input[accept='image/*']").setInputFiles(photo)
   await expect(hana.getByRole("button", { name: "Add a video" })).toBeVisible()
   await hana.locator(".leaflet-container").click()
   await expect(hana.getByRole("button", { name: "The place you marked" })).toBeVisible()
   await hana.getByRole("button", { name: "Parks and trees" }).click()
   await hana.getByRole("button", { name: "Send report" }).click()
+  await expect(hana.getByRole("heading", { name: "Thank you" })).toBeVisible()
+  await hana.getByRole("link", { name: "Follow this report" }).click()
   await expect(hana.getByRole("heading", { name: title })).toBeVisible()
   await expect(hana.getByText("An officer will look at this soon.")).toBeVisible()
   const path = new URL(hana.url()).pathname

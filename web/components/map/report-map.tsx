@@ -4,14 +4,15 @@ import L from "leaflet"
 import Link from "next/link"
 import { useEffect } from "react"
 import { Marker, Polygon, Popup, useMap } from "react-leaflet"
-import { STATUSES } from "@/lib/format"
+import { STATUSES, STATUS_COLORS } from "@/lib/format"
 import type { Region, Status } from "@/lib/types"
 import { BaseMap, type Spot, dot } from "./base"
-import { STATUS_COLORS } from "./colors"
 
 export type MapPoint = Spot & { key: string; title: string; status: Status; note?: string | null; href?: string }
 
-const icons = Object.fromEntries(Object.entries(STATUS_COLORS).map(([status, color]) => [status, dot(color)]))
+const iconsWith = (className?: string) => Object.fromEntries(Object.entries(STATUS_COLORS).map(([status, color]) => [status, dot(color, 20, className)]))
+const icons = iconsWith()
+const activeIcons = iconsWith("is-active")
 const toLatLng = (region: Pick<Region, "polygon">) =>
   region.polygon.coordinates[0].map(([longitude, latitude]) => [latitude, longitude] as [number, number])
 
@@ -31,11 +32,15 @@ const ReportMap = ({
   regions = [],
   className,
   scroll,
+  activeKey,
+  onPick,
 }: {
   points: MapPoint[]
   regions?: Pick<Region, "id" | "name" | "polygon">[]
   className?: string
   scroll?: boolean
+  activeKey?: string | null
+  onPick?: (key: string) => void
 }) => (
   <BaseMap className={className} scroll={scroll}>
     <Fit
@@ -49,19 +54,28 @@ const ReportMap = ({
       <Polygon key={region.id} positions={toLatLng(region)} pathOptions={{ color: "var(--role)", weight: 1.5, fillOpacity: 0.05 }} interactive={false} />
     ))}
     {points.map((point) => (
-      <Marker key={point.key} position={[point.latitude, point.longitude]} icon={icons[point.status]} title={point.title}>
-        <Popup>
-          <strong className="block text-sm font-semibold text-ink">{point.title}</strong>
-          <span className="text-[13px] text-muted">
-            {STATUSES[point.status]}
-            {point.note && `, ${point.note}`}
-          </span>
-          {point.href && (
-            <Link href={point.href} className="mt-1.5 block text-[13px] font-medium !text-role">
-              Open report
-            </Link>
-          )}
-        </Popup>
+      <Marker
+        key={point.key}
+        position={[point.latitude, point.longitude]}
+        icon={(point.key === activeKey ? activeIcons : icons)[point.status]}
+        title={point.title}
+        alt={point.title}
+        eventHandlers={onPick && { click: () => onPick(point.key) }}
+      >
+        {!onPick && (
+          <Popup>
+            <strong className="block text-base font-semibold leading-snug text-ink">{point.title}</strong>
+            <span className="mt-0.5 block text-sm text-muted">
+              {STATUSES[point.status]}
+              {point.note && `, ${point.note}`}
+            </span>
+            {point.href && (
+              <Link href={point.href} className="mt-2 block text-sm font-semibold !text-role">
+                Follow this report
+              </Link>
+            )}
+          </Popup>
+        )}
       </Marker>
     ))}
   </BaseMap>

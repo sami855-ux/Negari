@@ -20,7 +20,7 @@ export const ResetForm = ({ token, isWelcome }: { token: string; isWelcome: bool
         {isWelcome ? "Set a password to open your account." : "You will be signed out on your other devices."}
       </Heading>
       {error && !fields.password && <Note bad>{fields.token ?? error.message}</Note>}
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <PasswordInput
           label="New password"
           name="password"

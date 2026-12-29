@@ -32,7 +32,7 @@ export const VerifyForm = ({ email }: { email: string }) => {
         We sent a 6 digit code to <strong className="font-medium text-ink">{email}</strong>. It works for 10 minutes.
       </Heading>
       {verify.error && <Note bad>{verify.fields.code ?? verify.error.message}</Note>}
-      <form ref={form} onSubmit={submit} className="space-y-4">
+      <form ref={form} onSubmit={submit} className="space-y-5">
         <Input
           label="Code"
           name="code"
@@ -43,7 +43,7 @@ export const VerifyForm = ({ email }: { email: string }) => {
           required
           autoFocus
           onChange={(event) => event.target.value.length === 6 && form.current?.requestSubmit()}
-          className="text-center !text-2xl font-semibold tracking-[0.4em] tabular-nums"
+          className="!h-18 text-center !text-3xl font-semibold tracking-[0.4em] tabular-nums"
         />
         <Button type="submit" size="lg" busy={verify.isPending} className="w-full">
           Confirm

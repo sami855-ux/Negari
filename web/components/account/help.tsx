@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronDown } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useMe } from "@/components/shell/live"
 import { PageHeader } from "@/components/ui/bits"
 import type { Role } from "@/lib/types"
@@ -38,19 +38,21 @@ const TOPICS: Record<Role, [string, string][]> = {
 export const Help = () => {
   const { role } = useMe()
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <PageHeader title="Help" />
-      <div className="card max-w-3xl divide-y divide-line">
+      <div className="space-y-2.5">
         {TOPICS[role].map(([question, answer]) => (
-          <details key={question} name="help" className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+          <details key={question} name="help" className="panel group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-[1.75rem] px-6 py-5 text-lg font-medium [&::-webkit-details-marker]:hidden">
               {question}
-              <ChevronDown className="size-4.5 shrink-0 text-muted transition-transform group-open:rotate-180" />
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white transition-transform duration-250 group-open:rotate-45">
+                <Plus className="size-5" aria-hidden />
+              </span>
             </summary>
-            <p className="max-w-[62ch] animate-fade px-5 pb-5 leading-relaxed text-muted">{answer}</p>
+            <p className="max-w-[60ch] animate-fade px-6 pb-6 leading-relaxed text-muted">{answer}</p>
           </details>
         ))}
       </div>
-    </>
+    </div>
   )
 }

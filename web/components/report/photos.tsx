@@ -1,8 +1,9 @@
 "use client"
 
+import clsx from "clsx"
 import { ChevronLeft, ChevronRight, ImagePlus, Video, X } from "lucide-react"
 import { Dialog } from "radix-ui"
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { shrink } from "@/lib/shrink"
 
@@ -13,34 +14,62 @@ export type Viewing = { images: string[]; index: number } | null
 export const PhotoViewer = ({ viewing, onChange }: { viewing: Viewing; onChange: (viewing: Viewing) => void }) => {
   const move = (step: number) =>
     viewing && onChange({ ...viewing, index: (viewing.index + step + viewing.images.length) % viewing.images.length })
-  const arrow = "absolute top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white hover:bg-black/75"
+  const round = "grid size-12 place-items-center rounded-full bg-white/14 text-white transition-colors hover:bg-white/28 focus-visible:outline-white"
   return (
     <Dialog.Root open={Boolean(viewing)} onOpenChange={(open) => !open && onChange(null)}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[1100] animate-fade bg-black/85" />
+        <Dialog.Overlay className="fixed inset-0 z-[1100] animate-fade bg-[#0b0d0e]/94" />
         <Dialog.Content
           aria-describedby={undefined}
           onKeyDown={({ key }) => (key === "ArrowLeft" ? move(-1) : key === "ArrowRight" && move(1))}
-          className="fixed inset-0 z-[1101] grid place-items-center p-4 outline-none sm:p-12"
+          className="fixed inset-0 z-[1101] grid place-items-center p-3 outline-none sm:p-12"
         >
           <Dialog.Title className="sr-only">Photo</Dialog.Title>
-          {viewing && <img key={viewing.index} src={viewing.images[viewing.index]} alt="" className="max-h-full max-w-full animate-fade rounded-lg object-contain" />}
+          {viewing && <img key={viewing.index} src={viewing.images[viewing.index]} alt="" className="max-h-full max-w-full animate-fade rounded-3xl object-contain" />}
           {viewing && viewing.images.length > 1 && (
-            <>
-              <button type="button" onClick={() => move(-1)} className={`${arrow} left-3`} aria-label="Previous photo">
+            <div className="absolute bottom-6 flex items-center gap-4 text-white">
+              <button type="button" onClick={() => move(-1)} className={round} aria-label="Previous photo">
                 <ChevronLeft />
               </button>
-              <button type="button" onClick={() => move(1)} className={`${arrow} right-3`} aria-label="Next photo">
+              <span className="tabular-nums">
+                {viewing.index + 1} of {viewing.images.length}
+              </span>
+              <button type="button" onClick={() => move(1)} className={round} aria-label="Next photo">
                 <ChevronRight />
               </button>
-            </>
+            </div>
           )}
-          <Dialog.Close className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-black/50 text-white hover:bg-black/75" aria-label="Close">
+          <Dialog.Close className={clsx(round, "absolute right-4 top-4")} aria-label="Close">
             <X className="size-5" />
           </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+/** The first photo is large, the others wait beside it. */
+export const Gallery = ({ images, onOpen, className }: { images: string[]; onOpen: (index: number) => void; className?: string }) => {
+  const side = images.slice(1, 3)
+  const more = images.length - 3
+  const photo = "group relative size-full overflow-hidden rounded-3xl"
+  const picture = "size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+  return (
+    <div className={clsx("grid gap-2", side.length && "grid-cols-[2fr_1fr]", className)}>
+      <button type="button" onClick={() => onOpen(0)} aria-label="Open photo" className={photo}>
+        <img src={images[0]} alt="" className={picture} />
+      </button>
+      {side.length > 0 && (
+        <div className="grid min-h-0 auto-rows-fr gap-2">
+          {side.map((image, index) => (
+            <button key={image} type="button" onClick={() => onOpen(index + 1)} aria-label="Open photo" className={clsx(photo, "min-h-0")}>
+              <img src={image} alt="" className={picture} />
+              {index === 1 && more > 0 && <span className="absolute inset-0 grid place-items-center bg-ink/55 text-2xl font-semibold text-white">+{more}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -55,25 +84,17 @@ const usePreviews = (files: File[]) => {
 }
 
 const Remove = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    aria-label={label}
-    className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-ink text-white shadow"
-  >
-    <X className="size-3.5" />
+  <button type="button" onClick={onClick} aria-label={label} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-ink/75 text-white hover:bg-ink">
+    <X className="size-4" />
   </button>
 )
 
 type AddProps = { icon: typeof Video; label: string; accept: string; multiple?: boolean; onAdd: (files: File[]) => void }
 
 const Add = ({ icon: Icon, label, accept, multiple, onAdd }: AddProps) => (
-  <label
-    title={label}
-    className="grid size-20 cursor-pointer place-items-center rounded-lg border border-dashed border-[#b9c2c7] text-muted transition-colors focus-within:border-role hover:border-role hover:bg-role-soft hover:text-role"
-  >
-    <Icon className="size-6" aria-hidden />
-    <span className="sr-only">{label}</span>
+  <label className="flex size-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl bg-field text-sm font-medium transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-role hover:bg-role-soft hover:text-role-deep">
+    <Icon className="size-6 text-role" aria-hidden />
+    {label}
     <input
       type="file"
       accept={accept}
@@ -100,6 +121,7 @@ type PickerProps = {
 export const PhotoPicker = ({ files, onChange, max = 5, label, hint, video = NONE, onVideo }: PickerProps) => {
   const previews = usePreviews(files)
   const [clip] = usePreviews(video)
+  const [isOver, setIsOver] = useState(false)
 
   const addPhotos = async (chosen: File[]) => {
     const smaller = await Promise.all(chosen.filter(({ type }) => type.startsWith("image/")).map(shrink))
@@ -112,22 +134,39 @@ export const PhotoPicker = ({ files, onChange, max = 5, label, hint, video = NON
     if (!file.type.startsWith("video/") || file.size > VIDEO_MB * MB) return toast.error(`Choose a video of up to ${VIDEO_MB} MB`)
     onVideo?.([file])
   }
+  const drop = (dropped: File[]) => {
+    const clips = onVideo ? dropped.filter(({ type }) => type.startsWith("video/")) : []
+    if (clips.length) addVideo(clips)
+    if (dropped.length > clips.length) addPhotos(dropped.filter((file) => !clips.includes(file)))
+  }
 
   return (
-    <fieldset>
-      <legend className="mb-1.5 text-sm font-medium">{label}</legend>
-      <div className="flex flex-wrap gap-2.5">
+    <fieldset
+      onDragOver={(event) => {
+        event.preventDefault()
+        setIsOver(true)
+      }}
+      onDragLeave={() => setIsOver(false)}
+      onDrop={(event) => {
+        event.preventDefault()
+        setIsOver(false)
+        drop([...event.dataTransfer.files])
+      }}
+      className={clsx("rounded-3xl transition-[background-color,box-shadow]", isOver && "bg-role-soft shadow-[0_0_0_10px_var(--role-soft)]")}
+    >
+      <legend className="mb-2 text-[15px] font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-2">
         {previews.map((url, index) => (
           <span key={url} className="relative animate-pop">
-            <img src={url} alt="" className="size-20 rounded-lg object-cover" />
+            <img src={url} alt="" className="size-28 rounded-3xl object-cover" />
             <Remove label="Remove photo" onClick={() => onChange(files.filter((_, other) => other !== index))} />
           </span>
         ))}
         {clip && (
           <span className="relative animate-pop">
-            <video src={clip} muted playsInline preload="metadata" className="size-20 rounded-lg bg-ink object-cover" />
+            <video src={clip} muted playsInline preload="metadata" className="size-28 rounded-3xl bg-ink object-cover" />
             <span className="pointer-events-none absolute inset-0 grid place-items-center text-white">
-              <Video className="size-6 drop-shadow" aria-hidden />
+              <Video className="size-7 drop-shadow" aria-hidden />
             </span>
             <Remove label="Remove video" onClick={() => onVideo?.([])} />
           </span>
@@ -135,7 +174,7 @@ export const PhotoPicker = ({ files, onChange, max = 5, label, hint, video = NON
         {files.length < max && <Add icon={ImagePlus} label="Add photos" accept="image/*" multiple onAdd={addPhotos} />}
         {onVideo && !clip && <Add icon={Video} label="Add a video" accept="video/mp4,video/webm,video/quicktime" onAdd={addVideo} />}
       </div>
-      {hint && <p className="mt-1.5 text-[13px] text-muted">{hint}</p>}
+      {hint && <p className="mt-2.5 text-sm text-muted">{hint}</p>}
     </fieldset>
   )
 }

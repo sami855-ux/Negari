@@ -23,6 +23,16 @@ export const STATUSES: Record<Status, string> = {
   REJECTED: "Declined",
 }
 
+/** The color of whoever acts next. A report that waits for its reporter is hollow, so no two marks differ by a close shade alone. */
+export const STATUS_COLORS: Record<Status, string> = {
+  PENDING: "#59636a",
+  NEEDS_MORE_INFO: "radial-gradient(circle, #fff 34%, #59636a 38%)",
+  VERIFIED: "#1d5fd6",
+  IN_PROGRESS: "#c2570c",
+  RESOLVED: "#0b7a4b",
+  REJECTED: "#9aa4aa",
+}
+
 export const SEVERITIES: Record<Severity, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High", CRITICAL: "Critical" }
 
 export const EVENTS: Record<EventType, string> = {
@@ -116,4 +126,19 @@ export const trailSteps = (report: Pick<Report, "status" | "worker" | "confirmed
     RESOLVED: report.confirmedAt ? 6 : 5,
   }[report.status]
   return steps.map(([label, role], index) => ({ label, role, state: index < done - 1 ? "done" : index === done - 1 ? "now" : "next" }))
+}
+
+/** A report starts with one text. Its first sentence becomes the title. */
+export const titleOf = (text: string) => {
+  const whole = text.trim().replace(/\s+/g, " ")
+  const first = text.trim().split(/(?<=[.!?።])\s|\n/)[0].replace(/[.።]$/, "").trim()
+  const line = first.length < 4 ? whole : first
+  if (line.length <= 90) return line
+  return `${line.slice(0, 90).replace(/\s+\S*$/, "")}…`
+}
+
+/** What a description says beyond the title above it. */
+export const beyondTitle = ({ title, description }: { title: string; description: string }) => {
+  if (!description.startsWith(title)) return description
+  return description.slice(title.length).replace(/^[\s.!?።]+/, "")
 }

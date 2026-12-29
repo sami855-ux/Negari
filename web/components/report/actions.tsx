@@ -4,14 +4,15 @@ import clsx from "clsx"
 import { Star } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { Avatar } from "@/components/ui/bits"
+import { Done } from "@/components/done"
+import { Avatar, Chips } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
-import { Confirm, Dialog } from "@/components/ui/dialog"
+import { Confirm, Dialog, DialogActions } from "@/components/ui/dialog"
 import { Input, Select, Switch, Textarea } from "@/components/ui/field"
 import { toForm } from "@/lib/api"
 import { SEVERITIES, count } from "@/lib/format"
 import { useGet, useSend } from "@/lib/hooks"
-import type { Action, Category, Person, Report } from "@/lib/types"
+import type { Action, Category, Person, Report, Severity } from "@/lib/types"
 import { PhotoPicker } from "./photos"
 
 type Copy = { button: string; title: string; hint?: string; done: string; look?: "primary" | "plain" | "danger"; note?: string }
@@ -34,13 +35,14 @@ const ORDER: Action[] = ["verify", "assign", "start", "resolve", "confirm", "pro
 type WorkerOption = Person & { region: string | null; isNearby: boolean; isOnline: boolean; openTasks: number }
 
 const Choice = ({ person, note, checked, onChange, name }: { person: Person; note: string; checked: boolean; onChange: () => void; name: string }) => (
-  <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 transition-colors hover:bg-wash has-checked:border-role has-checked:bg-role-soft has-focus-visible:outline-2 has-focus-visible:outline-role">
+  <label className="flex cursor-pointer items-center gap-3.5 rounded-3xl p-3 transition-colors hover:bg-fill has-checked:bg-role-soft has-focus-visible:outline-2 has-focus-visible:outline-role">
     <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
     <Avatar person={person} />
-    <span className="min-w-0">
-      <span className="block truncate font-medium leading-tight">{person.username}</span>
-      <span className="block text-[13px] text-muted">{note}</span>
+    <span className="min-w-0 grow">
+      <span className="block truncate font-semibold leading-tight">{person.username}</span>
+      <span className="block text-[15px] text-muted">{note}</span>
     </span>
+    {checked && <Done className="size-7 text-role" />}
   </label>
 )
 
@@ -82,17 +84,21 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
               </option>
             ))}
           </Select>
-          <Select label="Severity" value={severity} onChange={(event) => setSeverity(event.target.value as Report["severity"])} hint="This sets when the report is due.">
-            {Object.entries(SEVERITIES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
+          <div>
+            <p className="mb-2 text-[15px] font-medium">Severity</p>
+            <Chips
+              label="Severity"
+              value={severity}
+              onChange={setSeverity}
+              options={(Object.keys(SEVERITIES) as Severity[]).map((value) => ({ value, label: SEVERITIES[value] }))}
+              className="!mx-0 !flex-wrap !px-0"
+            />
+            <p className="mt-2 text-sm text-muted">This sets when the report is due.</p>
+          </div>
         </>
       )}
       {action === "assign" && (
-        <fieldset className="max-h-72 space-y-2 overflow-y-auto p-0.5">
+        <fieldset className="-mx-3 max-h-80 space-y-1 overflow-y-auto p-0.5">
           <legend className="sr-only">Worker</legend>
           {workers.data?.map((worker) => (
             <Choice
@@ -104,17 +110,17 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
               onChange={() => setWorkerId(worker.id)}
             />
           ))}
-          {workers.data?.length === 0 && <p className="text-[15px] text-muted">There are no workers yet. An administrator can invite them under People.</p>}
+          {workers.data?.length === 0 && <p className="px-3 text-muted">There are no workers yet. An administrator can invite them under People.</p>}
         </fieldset>
       )}
       {action === "confirm" && (
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">Your rating</legend>
-          <div className="flex gap-1">
+          <legend className="mb-2 text-[15px] font-medium">Your rating</legend>
+          <div className="-ml-1 flex gap-1">
             {[1, 2, 3, 4, 5].map((star) => (
-              <label key={star} className="cursor-pointer rounded-lg p-1 has-focus-visible:outline-2 has-focus-visible:outline-role">
+              <label key={star} className="cursor-pointer rounded-full p-1 has-focus-visible:outline-2 has-focus-visible:outline-role">
                 <input type="radio" name="rating" className="sr-only" checked={rating === star} onChange={() => setRating(star)} aria-label={count(star, "star")} />
-                <Star className={clsx("size-9 transition-transform active:scale-90", star <= rating ? "fill-[#e0a100] text-[#e0a100]" : "text-[#b9c2c7]")} />
+                <Star className={clsx("size-11 transition-[scale,color,fill] duration-150 hover:scale-110 active:scale-90", star <= rating ? "fill-star text-star" : "text-[#c3cacf]")} />
               </label>
             ))}
           </div>
@@ -139,14 +145,11 @@ const ActionForm = ({ action, report, onClose }: { action: Action; report: Repor
           hint={action === "resolve" ? "Workers add at least one." : undefined}
         />
       )}
-      <div className="flex justify-end gap-2">
-        <Button look="plain" onClick={onClose}>
-          Cancel
-        </Button>
+      <DialogActions onClose={onClose}>
         <Button type="submit" busy={isPending} disabled={!isReady} look={action === "reject" ? "danger" : "primary"}>
           {copy.button}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   )
 }
@@ -157,6 +160,7 @@ export const ActionButtons = ({ report }: { report: Report }) => {
   const actions = ORDER.filter((action) => report.actions?.includes(action))
   if (!actions.length) return null
   const copy = open && ACTIONS[open]
+  const main = actions[0] === "reopen" || (actions[0] === "assign" && report.worker) ? -1 : 0
   const label = (action: Action) => {
     if (action === "assign" && report.worker) return "Change the worker"
     if (action === "reopen" && !report.isMine) return "Reopen"
@@ -164,12 +168,13 @@ export const ActionButtons = ({ report }: { report: Report }) => {
   }
   return (
     <>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
         {actions.map((action, index) => (
           <Button
             key={action}
-            size={index === 0 ? "lg" : "md"}
-            look={index === 0 ? "primary" : "plain"}
+            size={index === main ? "lg" : "md"}
+            look={index === main ? "primary" : "white"}
+            className={index === main ? "w-full" : "grow"}
             busy={action === "start" && start.isPending}
             onClick={() => (action === "start" ? start.send({ path: `/reports/${report.id}/start` }) : setOpen(action))}
           >
@@ -218,14 +223,11 @@ export const EditDialog = ({ report, open, onClose }: { report: Report; open: bo
           </Select>
         </div>
         <Switch label="Show on the public map" hint="Only after it is verified" checked={isPublic} onChange={setIsPublic} />
-        <div className="flex justify-end gap-2">
-          <Button look="plain" onClick={onClose}>
-            Cancel
-          </Button>
+        <DialogActions onClose={onClose}>
           <Button type="submit" busy={isPending}>
             Save
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </Dialog>
   )
@@ -244,7 +246,7 @@ export const ReassignDialog = ({ report, open, onClose }: { report: Report; open
           send({ path: `/reports/${report.id}/reassign`, body: { officerId } })
         }}
       >
-        <fieldset className="max-h-80 space-y-2 overflow-y-auto p-0.5">
+        <fieldset className="-mx-3 max-h-80 space-y-1 overflow-y-auto p-0.5">
           <legend className="sr-only">Officer</legend>
           {officers.data
             ?.filter(({ isActive }) => isActive)
@@ -259,22 +261,19 @@ export const ReassignDialog = ({ report, open, onClose }: { report: Report; open
               />
             ))}
         </fieldset>
-        <div className="flex justify-end gap-2">
-          <Button look="plain" onClick={onClose}>
-            Cancel
-          </Button>
+        <DialogActions onClose={onClose}>
           <Button type="submit" busy={isPending} disabled={!officerId || officerId === report.officer?.id}>
             Save
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </Dialog>
   )
 }
 
-export const RemoveDialog = ({ report, open, onClose }: { report: Report; open: boolean; onClose: () => void }) => {
+export const RemoveDialog = ({ report, open, onClose, onGone }: { report: Report; open: boolean; onClose: () => void; onGone?: () => void }) => {
   const router = useRouter()
-  const { send, isPending } = useSend({ done: "Report removed", onDone: () => router.replace("/reports"), refresh: ["/reports?", "/stats"] })
+  const { send, isPending } = useSend({ done: "Report removed", onDone: onGone ?? (() => router.replace("/reports")), refresh: ["/reports?", "/stats"] })
   return (
     <Confirm
       open={open}

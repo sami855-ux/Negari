@@ -2,14 +2,14 @@
 
 import clsx from "clsx"
 import { Bell, CheckCheck, Megaphone, X } from "lucide-react"
-import Link from "next/link"
 import { type FormEvent, useState } from "react"
-import { noticeLink, useMe } from "@/components/shell/live"
+import { useMe } from "@/components/shell/live"
+import { NoticeRow } from "@/components/shell/notices"
 import { Empty, Failed, PageHeader, Pager, Rows } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
-import { Dialog } from "@/components/ui/dialog"
+import { Dialog, DialogActions } from "@/components/ui/dialog"
 import { Input, Select, Textarea } from "@/components/ui/field"
-import { ago, count } from "@/lib/format"
+import { count } from "@/lib/format"
 import { useGet, useList, useSend } from "@/lib/hooks"
 import type { Notice, PageMeta, Region } from "@/lib/types"
 
@@ -46,14 +46,11 @@ const Announce = ({ open, onClose }: { open: boolean; onClose: () => void }) => 
             </Select>
           )}
         </div>
-        <div className="flex justify-end gap-2 pt-1">
-          <Button look="plain" onClick={onClose}>
-            Cancel
-          </Button>
+        <DialogActions onClose={onClose}>
           <Button type="submit" busy={isPending}>
             Send
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </Dialog>
   )
@@ -70,74 +67,43 @@ export const Notifications = () => {
       <PageHeader title="Notifications" note={data && (data.meta.unread ? count(data.meta.unread, "new one", "new ones") : "You have seen everything")}>
         {Boolean(data?.meta.unread) && (
           <Button look="plain" onClick={() => send({ path: "/notifications/read-all" })}>
-            <CheckCheck className="size-4" />
+            <CheckCheck className="size-4.5" />
             Mark all as read
           </Button>
         )}
         {me.permissions.canSendNotifications && (
           <Button onClick={() => setIsAnnouncing(true)}>
-            <Megaphone className="size-4" />
+            <Megaphone className="size-4.5" />
             Announce
           </Button>
         )}
       </PageHeader>
-      <div className="card overflow-hidden">
-        {error ? (
-          <Failed error={error} retry={refetch} />
-        ) : isPending ? (
-          <Rows />
-        ) : data.data.length ? (
-          <ul className="divide-y divide-line">
-            {data.data.map((notice) => {
-              const link = noticeLink(notice)
-              const read = () => !notice.isRead && send({ path: `/notifications/${notice.id}/read` })
-              const content = (
-                <>
-                  <span className={clsx("mt-2 size-2 shrink-0 rounded-full", notice.isRead ? "bg-transparent" : "bg-role")}>
-                    {!notice.isRead && <span className="sr-only">New</span>}
-                  </span>
-                  <span className="min-w-0 grow">
-                    <span className={clsx("block", !notice.isRead && "font-medium")}>{notice.title}</span>
-                    <span className="mt-0.5 block text-[15px] text-muted [overflow-wrap:anywhere]">{notice.message}</span>
-                    <span className="mt-1 block text-[13px] text-muted">
-                      {ago(notice.createdAt)}
-                      {notice.metadata.code && `, ${notice.metadata.code}`}
-                    </span>
-                  </span>
-                </>
-              )
-              const row = "flex min-w-0 grow gap-3 py-4 pl-4 text-left focus-visible:-outline-offset-2"
-              return (
-                <li key={notice.id} className="group flex items-start pr-2 transition-colors hover:bg-[#fafbfb]">
-                  {link ? (
-                    <Link href={link} onClick={read} className={row}>
-                      {content}
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={read} className={row}>
-                      {content}
-                    </button>
-                  )}
-                  <Button
-                    look="quiet"
-                    size="icon"
-                    aria-label="Remove notification"
-                    className="mt-3 text-muted"
-                    onClick={() => send({ path: `/notifications/${notice.id}`, method: "DELETE" })}
-                  >
-                    <X className="size-4" />
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <Empty icon={Bell} title="Nothing yet">
-            News about your reports and messages lands here.
-          </Empty>
-        )}
-        <Pager meta={data?.meta} onPage={setPage} />
-      </div>
+      {error ? (
+        <Failed error={error} retry={refetch} />
+      ) : isPending ? (
+        <Rows />
+      ) : data.data.length ? (
+        <ul className="-mx-3 max-w-4xl">
+          {data.data.map((notice) => (
+            <NoticeRow key={notice.id} notice={notice}>
+              <Button
+                look="quiet"
+                size="icon"
+                aria-label="Remove notification"
+                className="mr-2 mt-3.5 text-muted transition-opacity hover:!bg-press focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
+                onClick={() => send({ path: `/notifications/${notice.id}`, method: "DELETE" })}
+              >
+                <X className="size-4.5" />
+              </Button>
+            </NoticeRow>
+          ))}
+        </ul>
+      ) : (
+        <Empty icon={Bell} title="Nothing yet">
+          News about your reports and messages lands here.
+        </Empty>
+      )}
+      <Pager meta={data?.meta} onPage={setPage} />
       <Announce open={isAnnouncing} onClose={() => setIsAnnouncing(false)} />
     </>
   )

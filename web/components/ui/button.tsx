@@ -4,16 +4,17 @@ import Link from "next/link"
 import type { ComponentProps } from "react"
 
 const base =
-  "inline-flex shrink-0 select-none items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
+  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-[background-color,color,scale] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45"
 
 const looks = {
   primary: "bg-role text-white hover:bg-role-deep",
-  plain: "border border-line bg-card text-ink hover:border-[#c9d0d4] hover:bg-wash",
-  quiet: "text-ink hover:bg-wash",
+  plain: "bg-field text-ink hover:bg-press",
+  quiet: "text-ink hover:bg-hover",
   danger: "bg-danger text-white hover:bg-[#8f1b23]",
   dark: "bg-ink text-white hover:bg-[#2b3237]",
+  white: "bg-white text-role-deep hover:bg-white/88 focus-visible:outline-white",
 }
-const sizes = { sm: "h-9 px-3 text-sm", md: "h-10 px-4 text-sm", lg: "h-12 px-6 text-[15px]", icon: "size-9" }
+const sizes = { sm: "h-9 px-4 text-sm", md: "h-11 px-5 text-[15px]", lg: "h-14 px-7 text-[17px]", icon: "size-10" }
 
 type Look = { look?: keyof typeof looks; size?: keyof typeof sizes; className?: string }
 

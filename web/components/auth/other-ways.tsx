@@ -34,7 +34,7 @@ export const OtherWays = ({ goal = "/dashboard" }: { goal?: string }) => {
       client_id: GOOGLE,
       callback: ({ credential }) => send({ path: "/auth/google", body: { credential } }),
     })
-    window.google.accounts.id.renderButton(googleBox.current, { theme: "outline", size: "large", width: 380, text: "continue_with" })
+    window.google.accounts.id.renderButton(googleBox.current, { theme: "outline", size: "large", shape: "pill", width: 400, text: "continue_with" })
   }
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export const OtherWays = ({ goal = "/dashboard" }: { goal?: string }) => {
 
   if (!GOOGLE && !TELEGRAM) return null
   return (
-    <div className="mt-6 space-y-3 border-t border-line pt-6">
+    <div className="mt-6 space-y-3">
       {GOOGLE && (
         <>
           <Script src="https://accounts.google.com/gsi/client" onReady={showGoogle} />

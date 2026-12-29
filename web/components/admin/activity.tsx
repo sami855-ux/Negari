@@ -3,7 +3,7 @@
 import { ScrollText } from "lucide-react"
 import Link from "next/link"
 import { Empty, Failed, PageHeader, Pager, Rows } from "@/components/ui/bits"
-import { SearchInput, Select } from "@/components/ui/field"
+import { Filter, SearchInput } from "@/components/ui/field"
 import { query } from "@/lib/api"
 import { ROLES, dateTime } from "@/lib/format"
 import { useFilters, useList } from "@/lib/hooks"
@@ -44,17 +44,17 @@ export const Activity = () => {
   return (
     <>
       <PageHeader title="Activity" note="Who changed what, and when" />
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap gap-2 border-b border-line p-3">
-          <SearchInput value={filters.q} onChange={(q) => set({ q })} placeholder="Name, code or words" className="min-w-52 grow" />
-          <Select hideLabel label="Kind" value={filters.action} onChange={(event) => set({ action: event.target.value })} className="!h-10 !w-auto text-sm">
+      <div>
+        <div className="mb-5 flex flex-wrap gap-2">
+          <SearchInput value={filters.q} onChange={(q) => set({ q })} placeholder="Name, code or words" className="min-w-60 grow sm:max-w-sm" />
+          <Filter label="Kind" value={filters.action} onChange={(event) => set({ action: event.target.value })}>
             {Object.entries(GROUPS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </Select>
-          <Select hideLabel label="Role" value={filters.role} onChange={(event) => set({ role: event.target.value })} className="!h-10 !w-auto text-sm">
+          </Filter>
+          <Filter label="Role" value={filters.role} onChange={(event) => set({ role: event.target.value })}>
             <option value="">Any role</option>
             {Object.entries(ROLES).map(([value, { name }]) => (
               <option key={value} value={value}>
@@ -62,31 +62,31 @@ export const Activity = () => {
               </option>
             ))}
             <option value="SYSTEM">Negari itself</option>
-          </Select>
+          </Filter>
         </div>
         {error ? (
           <Failed error={error} retry={refetch} />
         ) : isPending ? (
           <Rows />
         ) : data.data.length ? (
-          <ul className="divide-y divide-line">
+          <ul className="-mx-3">
             {data.data.map((entry) => {
               const link = linkOf(entry)
               const color = entry.actorRole && entry.actorRole !== "SYSTEM" ? ROLES[entry.actorRole].color : "#8b959b"
               return (
-                <li key={entry.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 px-5 py-3 text-[15px] sm:grid-cols-[auto_11rem_minmax(0,1fr)_auto]">
-                  <span className="size-2 rounded-full" style={{ background: color }} />
-                  <span className="truncate font-medium">{entry.actorName ?? "Negari"}</span>
+                <li key={entry.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 rounded-2xl px-3 py-3 transition-colors hover:bg-hover sm:grid-cols-[auto_12rem_minmax(0,1fr)_auto]">
+                  <span className="size-2.5 rounded-full" style={{ background: color }} />
+                  <span className="truncate font-semibold">{entry.actorName ?? "Negari"}</span>
                   <span className="col-start-2 [overflow-wrap:anywhere] sm:col-start-auto">
                     {link ? (
-                      <Link href={link} className="hover:text-role hover:underline">
+                      <Link href={link} className="hover:underline">
                         {entry.description}
                       </Link>
                     ) : (
                       entry.description
                     )}
                   </span>
-                  <time dateTime={entry.createdAt} className="col-start-2 whitespace-nowrap text-[13px] tabular-nums text-muted sm:col-start-auto">
+                  <time dateTime={entry.createdAt} className="col-start-2 whitespace-nowrap text-[15px] tabular-nums text-muted sm:col-start-auto">
                     {dateTime(entry.createdAt)}
                   </time>
                 </li>

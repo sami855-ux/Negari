@@ -4,10 +4,10 @@ import { UserPlus, Users } from "lucide-react"
 import Link from "next/link"
 import { type FormEvent, useState } from "react"
 import { useMe } from "@/components/shell/live"
-import { Avatar, Empty, Failed, PageHeader, Pager, RoleTag, Rows, Segments } from "@/components/ui/bits"
+import { Avatar, Chips, Empty, Failed, PageHeader, Pager, RoleTag, Rows } from "@/components/ui/bits"
 import { Button } from "@/components/ui/button"
-import { Dialog } from "@/components/ui/dialog"
-import { Input, SearchInput, Select } from "@/components/ui/field"
+import { Dialog, DialogActions } from "@/components/ui/dialog"
+import { Filter, Input, SearchInput, Select } from "@/components/ui/field"
 import { query } from "@/lib/api"
 import { ago, count, date } from "@/lib/format"
 import { useFilters, useGet, useList, useSend } from "@/lib/hooks"
@@ -31,7 +31,7 @@ const Invite = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   }
   return (
     <Dialog open={open} onClose={onClose} title="Invite someone" description="They get an email with a link to set their own password.">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <Input label="Name" name="username" required error={fields.username} />
         <Input label="Email" name="email" type="email" required error={fields.email} />
         <Select label="Role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
@@ -49,14 +49,11 @@ const Invite = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
             ))}
           </Select>
         )}
-        <div className="flex justify-end gap-2 pt-1">
-          <Button look="plain" onClick={onClose}>
-            Cancel
-          </Button>
+        <DialogActions onClose={onClose}>
           <Button type="submit" busy={isPending}>
             Send invitation
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </Dialog>
   )
@@ -86,48 +83,48 @@ export const People = () => {
       <PageHeader title="People">
         {me.permissions.canAssignUserRoles && (
           <Button onClick={() => setIsInviting(true)}>
-            <UserPlus className="size-4" />
+            <UserPlus className="size-4.5" />
             Invite
           </Button>
         )}
       </PageHeader>
-      <div className="card overflow-hidden">
-        <div className="space-y-3 border-b border-line p-3">
-          <Segments label="Role" value={filters.role} onChange={(role) => set({ role })} options={views} />
-          <div className="flex gap-2">
-            <SearchInput value={filters.q} onChange={(q) => set({ q })} placeholder="Name or email" className="grow" />
-            <Select hideLabel label="Status" value={filters.status} onChange={(event) => set({ status: event.target.value })} className="!h-10 !w-auto text-sm">
-              <option value="">Active and paused</option>
-              <option value="active">Active</option>
-              <option value="paused">Paused</option>
-            </Select>
-          </div>
+      <div className="mb-5 space-y-3">
+        <Chips label="Role" value={filters.role} onChange={(role) => set({ role })} options={views} />
+        <div className="flex gap-2">
+          <SearchInput value={filters.q} onChange={(q) => set({ q })} placeholder="Name or email" className="min-w-0 grow sm:max-w-sm" />
+          <Filter label="Status" value={filters.status} onChange={(event) => set({ status: event.target.value })}>
+            <option value="">Active and paused</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+          </Filter>
         </div>
+      </div>
+      <div>
         {error ? (
           <Failed error={error} retry={refetch} />
         ) : isPending ? (
           <Rows />
         ) : data.data.length ? (
-          <ul className="divide-y divide-line">
+          <ul className="-mx-3">
             {data.data.map((user) => (
               <li key={user.id}>
                 <Link
                   href={`/people/${user.id}`}
-                  className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 transition-colors hover:bg-[#fafbfb] focus-visible:-outline-offset-2 md:grid-cols-[auto_minmax(0,1.4fr)_9rem_minmax(0,1fr)_8rem]"
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-3xl px-3 py-3 transition-colors hover:bg-hover focus-visible:-outline-offset-2 md:grid-cols-[auto_minmax(0,1.4fr)_9rem_minmax(0,1fr)_10rem]"
                 >
-                  <Avatar person={user} online={user.isOnline} />
+                  <Avatar person={user} size="lg" online={user.isOnline} />
                   <span className="min-w-0">
-                    <span className="block truncate font-medium group-hover:text-role">
+                    <span className="block truncate font-semibold">
                       {user.username}
                       {user.id === me.id && <span className="font-normal text-muted"> (you)</span>}
                     </span>
-                    <span className="block truncate text-[13px] text-muted">{user.email ?? "Signs in with Telegram"}</span>
+                    <span className="block truncate text-[15px] text-muted">{user.email ?? "Signs in with Telegram"}</span>
                   </span>
                   <span>
-                    {user.isActive ? <RoleTag role={user.role} /> : <span className="rounded-md bg-danger-soft px-2 py-0.5 text-[13px] font-medium text-danger">Paused</span>}
+                    {user.isActive ? <RoleTag role={user.role} /> : <span className="rounded-full bg-danger-soft px-3 py-1 text-sm font-medium text-danger">Paused</span>}
                   </span>
-                  <span className="hidden truncate text-sm text-muted md:block">{[user.region?.name, workOf(user)].filter(Boolean).join(", ")}</span>
-                  <span className="hidden text-right text-[13px] text-muted md:block">{user.lastSeen ? ago(user.lastSeen) : `Since ${date(user.createdAt)}`}</span>
+                  <span className="hidden truncate text-[15px] text-muted md:block">{[user.region?.name, workOf(user)].filter(Boolean).join(", ")}</span>
+                  <span className="hidden whitespace-nowrap text-right text-[15px] text-muted md:block">{user.lastSeen ? ago(user.lastSeen) : `Since ${date(user.createdAt)}`}</span>
                 </Link>
               </li>
             ))}

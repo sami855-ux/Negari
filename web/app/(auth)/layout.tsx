@@ -1,30 +1,22 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { Street } from "@/components/landing/street"
 import { Logo } from "@/components/logo"
-import { Trail } from "@/components/trail"
-import type { TrailEvent } from "@/lib/types"
-
-const at = (hour: number, day = 12) => new Date(2026, 9, day, hour).toISOString()
-
-const example: TrailEvent[] = [
-  { id: "1", type: "REPORTED", role: "CITIZEN", note: "The hole is in the right lane and cars swerve around it.", createdAt: at(8) },
-  { id: "2", type: "VERIFIED", role: "OFFICER", createdAt: at(10) },
-  { id: "3", type: "ASSIGNED", role: "OFFICER", createdAt: at(11) },
-  { id: "4", type: "RESOLVED", role: "WORKER", note: "Filled and rolled. The lane is open again.", createdAt: at(15, 13) },
-  { id: "5", type: "CONFIRMED", role: "CITIZEN", createdAt: at(18, 13) },
-]
 
 const AuthLayout = ({ children }: { children: ReactNode }) => (
-  <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+  <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-2">
     <main className="flex flex-col px-5 py-6 sm:px-10">
-      <Link href="/" className="self-start">
+      <Link href="/" className="self-start rounded-full">
         <Logo />
       </Link>
-      <div className="mx-auto flex w-full max-w-sm grow animate-rise flex-col justify-center py-12">{children}</div>
+      <div className="mx-auto flex w-full max-w-md grow animate-rise flex-col justify-center py-12">{children}</div>
     </main>
-    <aside className="hidden flex-col justify-center border-l border-line bg-card px-14 lg:flex">
-      <p className="mb-8 text-sm text-muted">What a report looks like, from start to finish</p>
-      <Trail events={example} />
+    <aside className="sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] overflow-hidden rounded-[2.25rem] bg-[linear-gradient(#06301f,#0a5636_48%,#1c8d5d_82%)] p-12 text-white lg:block">
+      <p className="display text-[clamp(2.25rem,3.9vw,3.9rem)] !leading-[1.02]">
+        Tell the city once. <br />
+        Follow it until it&apos;s fixed.
+      </p>
+      <Street className="w-[max(150%,62rem)]" />
     </aside>
   </div>
 )
