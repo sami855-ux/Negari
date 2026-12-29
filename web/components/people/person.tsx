@@ -1,0 +1,163 @@
+"use client"
+
+import { MessageSquare, Pause, Play, UserX } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { Bars } from "@/components/charts/bars"
+import { useMe } from "@/components/shell/live"
+import { Avatar, BackLink, Failed, RoleTag, Skeleton, Stars, StatusTag } from "@/components/ui/bits"
+import { Button, LinkButton } from "@/components/ui/button"
+import { Confirm } from "@/components/ui/dialog"
+import { Input, Select } from "@/components/ui/field"
+import { ROLES, STATUSES, ago, count, date } from "@/lib/format"
+import { useGet, useSend } from "@/lib/hooks"
+import type { Region, Report, Role, Status, User } from "@/lib/types"
+
+type Detail = User & {
+  statuses: Partial<Record<Status, number>>
+  rating: { average: number; count: number } | null
+  reports: Pick<Report, "id" | "code" | "title" | "status" | "createdAt">[]
+}
+
+export const PersonDetail = ({ id }: { id: string }) => {
+  const me = useMe()
+  const router = useRouter()
+  const { data: user, error, refetch } = useGet<Detail>(`/users/${id}`)
+  const regions = useGet<Region[]>(me.permissions.canViewReports ? "/regions" : null)
+  const [asking, setAsking] = useState<"pause" | "remove" | null>(null)
+  const save = useSend({ done: "Saved", onDone: () => setAsking(null), refresh: ["/users", "/regions"] })
+  const remove = useSend({ done: "Account closed", onDone: () => router.replace("/people"), refresh: ["/users?"] })
+
+  if (error) return <Failed error={error} retry={refetch} />
+  if (!user) return <Skeleton className="h-96" />
+
+  const isMe = user.id === me.id
+  const can = me.permissions
+  const patch = (body: object) => save.send({ path: `/users/${id}`, method: "PATCH", body })
+  const statuses = Object.entries(user.statuses) as [Status, number][]
+
+  return (
+    <div className="animate-fade">
+      <BackLink href="/people">People</BackLink>
+      <header className="mb-6 flex flex-wrap items-center gap-5">
+        <Avatar person={user} size="xl" online={user.isOnline} />
+        <div className="grow">
+          <h1 className="text-[28px] font-semibold leading-tight">{user.username}</h1>
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-muted">
+            <RoleTag role={user.role} />
+            <span>{user.email ?? "Signs in with Telegram"}</span>
+            <span>Joined {date(user.createdAt)}</span>
+            {!user.isActive && <span className="font-medium text-danger">Paused</span>}
+          </p>
+        </div>
+        {!isMe && user.isActive && (
+          <LinkButton look="plain" href={`/messages?with=${user.id}`}>
+            <MessageSquare className="size-4" />
+            Message
+          </LinkButton>
+        )}
+      </header>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <section className="card overflow-hidden">
+          <h2 className="border-b border-line px-5 py-4 text-lg font-semibold">{user.role === "CITIZEN" ? "Reports sent with their name" : "Latest work"}</h2>
+          {user.reports.length ? (
+            <ul className="divide-y divide-line">
+              {user.reports.map((report) => (
+                <li key={report.id}>
+                  <Link href={`/reports/${report.id}`} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-[#fafbfb]">
+                    <span className="min-w-0 grow">
+                      <span className="block truncate font-medium">{report.title}</span>
+                      <span className="text-[13px] tabular-nums text-muted">
+                        {report.code}, {ago(report.createdAt)}
+                      </span>
+                    </span>
+                    <StatusTag status={report.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-10 text-center text-[15px] text-muted">Nothing yet.</p>
+          )}
+        </section>
+        <div className="space-y-6">
+          {can.canEditUsers && !isMe && (
+            <form
+              key={`${user.role}${user.region?.id}${regions.data?.length}`}
+              className="card space-y-4 p-5"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const { username, role, regionId } = Object.fromEntries(new FormData(event.currentTarget))
+                patch({ username, regionId: regionId || null, ...(can.canAssignUserRoles && { role }) })
+              }}
+            >
+              <Input label="Name" name="username" defaultValue={user.username} error={save.fields.username} required />
+              <Select label="Role" name="role" defaultValue={user.role} disabled={!can.canAssignUserRoles} hint="A new role signs them out once.">
+                {(Object.keys(ROLES) as Role[]).map((role) => (
+                  <option key={role} value={role}>
+                    {ROLES[role].name}
+                  </option>
+                ))}
+              </Select>
+              <Select label="Region" name="regionId" defaultValue={user.region?.id ?? ""}>
+                <option value="">No region</option>
+                {regions.data?.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name}
+                  </option>
+                ))}
+              </Select>
+              <Button type="submit" busy={save.isPending} className="w-full">
+                Save
+              </Button>
+            </form>
+          )}
+          {user.rating && (
+            <section className="card flex items-center gap-3 p-5">
+              <span className="text-2xl font-semibold">{user.rating.average.toFixed(1)}</span>
+              <Stars value={user.rating.average} />
+              <span className="text-sm text-muted">{count(user.rating.count, "rating")}</span>
+            </section>
+          )}
+          {statuses.length > 0 && (
+            <section className="card p-5">
+              <h2 className="mb-4 font-semibold">Where they stand</h2>
+              <Bars rows={statuses.map(([status, value]) => ({ key: status, label: STATUSES[status], value }))} />
+            </section>
+          )}
+          {can.canSuspendUsers && !isMe && (
+            <section className="card space-y-2 p-5">
+              <Button look="plain" className="w-full" onClick={() => (user.isActive ? setAsking("pause") : patch({ isActive: true }))} busy={save.isPending && !user.isActive}>
+                {user.isActive ? <Pause className="size-4" /> : <Play className="size-4" />}
+                {user.isActive ? "Pause account" : "Restore account"}
+              </Button>
+              <Button look="quiet" className="w-full !text-danger" onClick={() => setAsking("remove")}>
+                <UserX className="size-4" />
+                Close account
+              </Button>
+            </section>
+          )}
+        </div>
+      </div>
+      <Confirm
+        open={asking === "pause"}
+        onClose={() => setAsking(null)}
+        onConfirm={() => patch({ isActive: false })}
+        busy={save.isPending}
+        title={`Pause ${user.username}?`}
+        description="They are signed out now and can't sign in until you restore the account."
+        action="Pause"
+      />
+      <Confirm
+        open={asking === "remove"}
+        onClose={() => setAsking(null)}
+        onConfirm={() => remove.send({ path: `/users/${id}`, method: "DELETE" })}
+        busy={remove.isPending}
+        title={`Close the account of ${user.username}?`}
+        description="Their name, email and picture are removed for good. Their reports stay without a name."
+        action="Close account"
+      />
+    </div>
+  )
+}

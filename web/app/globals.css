@@ -1,183 +1,175 @@
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Space+Grotesk:wght@300..700&display=swap");
+@import "tailwindcss";
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/noto-sans-ethiopic";
 
+@theme {
+  --font-sans: "Inter Variable", "Noto Sans Ethiopic Variable", system-ui, sans-serif;
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+  --color-paper: #f7f8f8;
+  --color-card: #ffffff;
+  --color-ink: #14181b;
+  --color-muted: #59636a;
+  --color-line: #e2e6e8;
+  --color-wash: #eff1f2;
 
-@layer utilities {
-  .text-balance {
+  --color-citizen: #0b7a4b;
+  --color-worker: #c2570c;
+  --color-officer: #1d5fd6;
+  --color-admin: #6b3fd4;
+
+  --color-danger: #b4232c;
+  --color-danger-soft: #fcecec;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf3dc;
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 0.2s ease-out both;
+  --animate-pop: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@theme inline {
+  --color-role: var(--role);
+  --color-role-deep: var(--role-deep);
+  --color-role-soft: var(--role-soft);
+}
+
+/* The page takes the color of whoever is signed in, dialogs and menus included. */
+:root,
+[data-role="CITIZEN"] {
+  --role: #0b7a4b;
+  --role-deep: #0a4a30;
+  --role-soft: #e6f3ec;
+}
+:root:has([data-shell="WORKER"]),
+[data-role="WORKER"] {
+  --role: #c2570c;
+  --role-deep: #6d2f06;
+  --role-soft: #fcefe5;
+}
+:root:has([data-shell="OFFICER"]),
+[data-role="OFFICER"] {
+  --role: #1d5fd6;
+  --role-deep: #14397f;
+  --role-soft: #e8f0fd;
+}
+:root:has([data-shell="ADMIN"]),
+[data-role="ADMIN"] {
+  --role: #6b3fd4;
+  --role-deep: #3c2380;
+  --role-soft: #f0ebfc;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
-}
-
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
   }
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+  :focus-visible {
+    outline: 2px solid var(--role);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--role-soft);
   }
 }
 
-@layer base {
-  * {
-    @apply border-border font-geist;
+@utility card {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+@utility stagger {
+  & > * {
+    animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
-  body {
-    @apply bg-background text-foreground;
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(n + 4) {
+    animation-delay: 120ms;
   }
 }
-@keyframes float1 {
-  0%,
-  100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  50% {
-    transform: translate(30px, -50px) scale(1.1);
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
-@keyframes float2 {
-  0%,
-  100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  50% {
-    transform: translate(-20px, 20px) scale(0.9);
-  }
-}
-@keyframes float3 {
-  0%,
-  100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  50% {
-    transform: translate(15px, 15px) scale(1.05);
-  }
-}
-@keyframes fadeIn {
+@keyframes fade {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 1;
-  }
 }
-@keyframes slideUp {
+@keyframes pop {
   from {
     opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: scale(0.97);
   }
 }
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
+@keyframes trail-draw {
+  from {
+    transform: scaleY(0);
   }
+}
+@keyframes trail-now {
   50% {
-    opacity: 0.6;
+    box-shadow: 0 0 0 6px transparent;
   }
-}
-.animate-float1 {
-  animation: float1 8s ease-in-out infinite;
-}
-.animate-float2 {
-  animation: float2 10s ease-in-out infinite;
-}
-.animate-float3 {
-  animation: float3 12s ease-in-out infinite;
-}
-.animate-fadeIn {
-  animation: fadeIn 0.8s ease-out forwards;
-}
-.animate-slideUp {
-  animation: slideUp 0.8s ease-out forwards;
-}
-.animate-pulse {
-  animation: pulse 2s ease-in-out infinite;
-}
-.delay-100 {
-  animation-delay: 100ms;
-}
-.delay-200 {
-  animation-delay: 200ms;
-}
-.delay-300 {
-  animation-delay: 300ms;
 }
 
-@layer base {
-  * {
-    @apply border-border;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+}
+
+.leaflet-container {
+  font: inherit;
+  background: #e9edee;
+  z-index: 0;
+}
+.leaflet-control-attribution {
+  font-size: 11px;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgb(20 24 27 / 0.16);
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+  line-height: 1.45;
+}
+.pin {
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgb(20 24 27 / 0.4);
 }

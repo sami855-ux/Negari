@@ -1,56 +1,41 @@
-import * as React from "react"
-import { Slot } from "@radix-ui/react-slot"
-import { cva, type VariantProps } from "class-variance-authority"
+import clsx from "clsx"
+import { LoaderCircle } from "lucide-react"
+import Link from "next/link"
+import type { ComponentProps } from "react"
 
-import { cn } from "@/lib/utils"
+const base =
+  "inline-flex shrink-0 select-none items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
-)
-
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  asChild?: boolean
+const looks = {
+  primary: "bg-role text-white hover:bg-role-deep",
+  plain: "border border-line bg-card text-ink hover:border-[#c9d0d4] hover:bg-wash",
+  quiet: "text-ink hover:bg-wash",
+  danger: "bg-danger text-white hover:bg-[#8f1b23]",
+  dark: "bg-ink text-white hover:bg-[#2b3237]",
 }
+const sizes = { sm: "h-9 px-3 text-sm", md: "h-10 px-4 text-sm", lg: "h-12 px-6 text-[15px]", icon: "size-9" }
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button"
-    return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
-        {...props}
-      />
-    )
-  }
+type Look = { look?: keyof typeof looks; size?: keyof typeof sizes; className?: string }
+
+export const buttonStyle = ({ look = "primary", size = "md", className }: Look = {}) =>
+  clsx(base, looks[look], sizes[size], className)
+
+export const Button = ({
+  look,
+  size,
+  className,
+  busy,
+  children,
+  type = "button",
+  disabled,
+  ...props
+}: ComponentProps<"button"> & Look & { busy?: boolean }) => (
+  <button type={type} disabled={disabled || busy} className={buttonStyle({ look, size, className })} {...props}>
+    {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+    {children}
+  </button>
 )
-Button.displayName = "Button"
 
-export { Button, buttonVariants }
+export const LinkButton = ({ look, size, className, ...props }: ComponentProps<typeof Link> & Look) => (
+  <Link className={buttonStyle({ look, size, className })} {...props} />
+)
