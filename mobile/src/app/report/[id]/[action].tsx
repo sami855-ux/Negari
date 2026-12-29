@@ -14,7 +14,7 @@ import { Header, Screen, goBack } from "@/components/screen"
 import { Text } from "@/components/text"
 import { useGet } from "@/lib/hooks"
 import { type Key, useText } from "@/lib/i18n"
-import { lostFiles } from "@/lib/photos"
+import { MOST_PHOTOS, lostFiles } from "@/lib/photos"
 import { useMe } from "@/lib/session"
 import { colors } from "@/lib/theme"
 import type { Photo, Report, Severity, Worker } from "@/lib/types"
@@ -69,10 +69,11 @@ const Form = ({ report, action }: { report: Report; action: FormAction }) => {
   const [severity, setSeverity] = useState(report.severity)
   const [categoryId, setCategoryId] = useState(report.category?.id ?? "")
   const [hasTried, setHasTried] = useState(false)
+  const [isWorking, setIsWorking] = useState(false)
 
   const hasPhotos = WITH_PHOTOS.includes(action)
   useEffect(() => {
-    if (hasPhotos) lostFiles().then(({ photos: found }) => found.length && setPhotos((photos) => [...photos, ...found].slice(0, 5)))
+    if (hasPhotos) lostFiles().then(({ photos: found }) => setPhotos((now) => [...now, ...found].slice(0, MOST_PHOTOS)))
   }, [hasPhotos])
 
   const noteProblem = !WITHOUT_NOTE_RULE.includes(action) && note.trim().length < 3 ? t("do.needNote") : undefined
@@ -94,7 +95,7 @@ const Form = ({ report, action }: { report: Report; action: FormAction }) => {
     <Screen
       header={<Header back={false} title={t(`do.${action}.title`)} right={<Button small look="quiet" icon={X} onPress={goBack}>{t("cancel")}</Button>} />}
       footer={
-        <Button busy={isBusy} disabled={!isReady} look={action === "reject" ? "danger" : "primary"} onPress={submit}>
+        <Button busy={isBusy || isWorking} disabled={!isReady} look={action === "reject" ? "danger" : "primary"} onPress={submit}>
           {t(stepName(action, report))}
         </Button>
       }
@@ -129,7 +130,13 @@ const Form = ({ report, action }: { report: Report; action: FormAction }) => {
       {action === "assign" && <Workers value={workerId} onChange={setWorkerId} />}
 
       {hasPhotos && (
-        <PhotoPicker label={t(action === "resolve" ? "do.resolve.photos" : "do.photos")} photos={photos} onChange={setPhotos} error={hasTried ? photoProblem : undefined} />
+        <PhotoPicker
+          label={t(action === "resolve" ? "do.resolve.photos" : "do.photos")}
+          photos={photos}
+          onChange={setPhotos}
+          onWork={setIsWorking}
+          error={hasTried ? photoProblem : undefined}
+        />
       )}
 
       {action !== "verify" && <Field label={t(noteLabel)} value={note} onChangeText={setNote} multiline maxLength={1000} error={hasTried ? noteProblem : undefined} />}

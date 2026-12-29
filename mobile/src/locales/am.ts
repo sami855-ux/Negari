@@ -215,6 +215,7 @@ const am: Record<Key, string> = {
   "photo.add": "ጨምር",
   "photo.remove": "ፎቶውን አስወግድ",
   "photo.view": "ፎቶውን ክፈት",
+  "photo.working": "ፎቶው እየተዘጋጀ ነው",
   "photo.denied": "ፎቶ ለማንሳት በስልክዎ ቅንብር ውስጥ ካሜራ ይፍቀዱ።",
   "photo.failed": "ይህን ፎቶ መጠቀም አልተቻለም። ሌላ ይሞክሩ።",
   "video.name": "ቪዲዮ",

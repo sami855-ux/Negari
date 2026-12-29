@@ -213,6 +213,7 @@ const en = {
   "photo.add": "Add",
   "photo.remove": "Remove photo",
   "photo.view": "Open photo",
+  "photo.working": "Getting the photo ready",
   "photo.denied": "Allow the camera in your phone's settings to take photos.",
   "photo.failed": "That photo could not be used. Try another one.",
   "video.name": "Video",

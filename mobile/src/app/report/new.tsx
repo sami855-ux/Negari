@@ -20,7 +20,7 @@ import { useConfig, useDebounced, useRefresh } from "@/lib/hooks"
 import { type Key, explain, useText } from "@/lib/i18n"
 import { describe } from "@/lib/location"
 import { post } from "@/lib/outbox"
-import { lostFiles } from "@/lib/photos"
+import { MOST_PHOTOS, lostFiles } from "@/lib/photos"
 import { useMe, useTone } from "@/lib/session"
 import { colors } from "@/lib/theme"
 import type { Report } from "@/lib/types"
@@ -29,6 +29,11 @@ import { useLocate } from "@/lib/use-locate"
 
 const STEPS: Key[] = ["report.stepWhat", "report.stepWhere", "report.stepLast"]
 type StepProps = { draft: Draft; set: (values: Partial<Draft>) => void }
+type WhatProps = StepProps & {
+  setPhotos: ReturnType<typeof useDraft>["setPhotos"]
+  onWork: (isWorking: boolean) => void
+  problems: { title?: string; description?: string }
+}
 
 const Part = ({ isOn }: { isOn: boolean }) => {
   const tone = useTone()
@@ -54,7 +59,7 @@ const Top = ({ step, onBack, onClose }: { step: number; onBack: () => void; onCl
   )
 }
 
-const What = ({ draft, set, problems }: StepProps & { problems: { title?: string; description?: string } }) => {
+const What = ({ draft, set, setPhotos, onWork, problems }: WhatProps) => {
   const { t } = useText()
   return (
     <>
@@ -62,7 +67,8 @@ const What = ({ draft, set, problems }: StepProps & { problems: { title?: string
         label={t("report.photos")}
         hint={t("report.photosHint")}
         photos={draft.photos}
-        onChange={(photos) => set({ photos })}
+        onChange={setPhotos}
+        onWork={onWork}
         video={draft.video}
         onVideo={(video) => set({ video })}
       />
@@ -143,11 +149,12 @@ export default function NewReport() {
   const { t } = useText()
   const me = useMe()
   const refresh = useRefresh()
-  const { draft, set, add, clear, isEmpty } = useDraft(me.id)
+  const { draft, set, setPhotos, clear, isEmpty } = useDraft(me.id)
   const [step, setStep] = useState(0)
   const [hasTried, setHasTried] = useState(false)
   const [isLeaving, setIsLeaving] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [isWorking, setIsWorking] = useState(false)
   const [sent, setSent] = useState<Report | null>()
   const [focus, setFocus] = useState<Focus | null>(null)
   const { locate, isFinding } = useLocate((spot) => {
@@ -155,12 +162,14 @@ export default function NewReport() {
     setFocus({ ...spot, zoom: 17, animate: true })
   })
 
+  const isLoaded = Boolean(draft)
   useEffect(() => {
+    if (!isLoaded) return
     lostFiles().then(({ photos, video }) => {
-      if (photos.length) add(photos)
+      setPhotos((now) => [...now, ...photos].slice(0, MOST_PHOTOS))
       if (video) set({ video })
     })
-  }, [add, set])
+  }, [isLoaded, set, setPhotos])
 
   const close = () => (isEmpty || sent !== undefined ? goBack() : setIsLeaving(true))
   const back = () => (step > 0 && sent === undefined ? setStep(step - 1) : close())
@@ -209,7 +218,7 @@ export default function NewReport() {
 
   const top = <Top step={step} onBack={back} onClose={close} />
   const button = (
-    <Button onPress={next} busy={isSending}>
+    <Button onPress={next} busy={isSending || isWorking}>
       {t(step === 2 ? "report.send" : "next")}
     </Button>
   )
@@ -227,7 +236,7 @@ export default function NewReport() {
       ) : (
         <Screen header={top} footer={button}>
           <Animated.View key={step} entering={FadeIn.duration(220)} style={styles.step}>
-            {step === 0 ? <What draft={draft} set={set} problems={problems} /> : <Last draft={draft} set={set} />}
+            {step === 0 ? <What draft={draft} set={set} setPhotos={setPhotos} onWork={setIsWorking} problems={problems} /> : <Last draft={draft} set={set} />}
           </Animated.View>
         </Screen>
       )}

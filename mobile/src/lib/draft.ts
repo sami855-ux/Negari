@@ -58,12 +58,12 @@ export const useDraft = (userId: string) => {
   }, [draft, store])
 
   const set = useCallback((values: Partial<Draft>) => setDraft((now) => ({ ...(now ?? EMPTY), ...values })), [])
-  const add = useCallback((photos: Photo[]) => setDraft((now) => ({ ...(now ?? EMPTY), photos: [...(now?.photos ?? []), ...photos].slice(0, 5) })), [])
+  const setPhotos = useCallback((update: (photos: Photo[]) => Photo[]) => setDraft((now) => ({ ...(now ?? EMPTY), photos: update(now?.photos ?? []) })), [])
   const clear = useCallback(async () => {
     isCleared.current = true
     await AsyncStorage.removeItem(store)
   }, [store])
 
   const isEmpty = !draft || (!draft.title.trim() && !draft.description.trim() && !draft.photos.length && !draft.video)
-  return { draft, set, add, clear, isEmpty }
+  return { draft, set, setPhotos, clear, isEmpty }
 }
