@@ -31,6 +31,19 @@ const schema = z
     OPENAI_MODEL: z.string().optional(),
     OPENAI_TRANSCRIBE_MODEL: z.string().optional(),
     EXPO_ACCESS_TOKEN: z.string().optional(),
+    TIME_ZONE: z.string().default("Africa/Addis_Ababa"),
+    COUNTRY_CODE: z.string().regex(/^\d{1,3}$/).default("251"),
+    AFROMESSAGE_TOKEN: z.string().optional(),
+    AFROMESSAGE_IDENTIFIER_ID: z.string().optional(),
+    AFRICASTALKING_USERNAME: z.string().optional(),
+    AFRICASTALKING_API_KEY: z.string().optional(),
+    TWILIO_ACCOUNT_SID: z.string().optional(),
+    TWILIO_AUTH_TOKEN: z.string().optional(),
+    SMS_API_URL: z.url().optional(),
+    SMS_FROM: z.string().optional(),
+    SMS_NUMBER: z.string().optional(),
+    SMS_WEBHOOK_SECRET: z.string().min(16, "Use at least 16 random characters").optional(),
+    TELEGRAM_API_URL: z.url().default("https://api.telegram.org"),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.JWT_SECRET.length >= 32, {
     path: ["JWT_SECRET"],
@@ -48,12 +61,19 @@ if (!parsed.success) {
 
 const env = parsed.data
 
+const smsProvider =
+  (env.AFROMESSAGE_TOKEN && "afromessage") ||
+  (env.AFRICASTALKING_USERNAME && env.AFRICASTALKING_API_KEY && "africastalking") ||
+  (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.SMS_FROM && "twilio") ||
+  null
+
 export default {
   ...env,
   isProduction: env.NODE_ENV === "production",
   origins: [...new Set([new URL(env.FRONTEND_URL).origin, ...env.CORS_ORIGINS])],
   googleClientIds: [...new Set([env.GOOGLE_CLIENT_ID, ...env.GOOGLE_CLIENT_IDS].filter(Boolean))],
   publicUrl: env.PUBLIC_URL ?? `http://localhost:${env.PORT}`,
+  smsProvider,
   has: {
     cloudinary: Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET),
     email: Boolean(env.EMAIL_USER && env.EMAIL_PASS),
@@ -61,5 +81,7 @@ export default {
     voice: Boolean(env.OPENAI_API_KEY && env.OPENAI_TRANSCRIBE_MODEL),
     google: Boolean(env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_IDS.length),
     telegram: Boolean(env.TELEGRAM_BOT_TOKEN),
+    // Without a provider, messages are only logged. That is enough while developing.
+    sms: Boolean(smsProvider) || env.NODE_ENV !== "production",
   },
 }

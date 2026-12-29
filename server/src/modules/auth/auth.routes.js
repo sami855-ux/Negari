@@ -2,28 +2,44 @@ import { Router } from "express"
 import { created, done, send } from "../../lib/http.js"
 import prisma from "../../lib/prisma.js"
 import { clearSessionCookie, setSessionCookie, signSession, signSocketTicket } from "../../lib/tokens.js"
-import { requireUser } from "../../middleware/auth.js"
-import { codeLimit, emailLimit, loginLimit } from "../../middleware/limits.js"
+import { requireUser, sessionUser } from "../../middleware/auth.js"
+import { codeLimit, loginLimit, sendCodeLimit } from "../../middleware/limits.js"
 import { validate } from "../../middleware/validate.js"
 import * as schemas from "./auth.schemas.js"
 import * as auth from "./auth.service.js"
+import { isAway } from "../../services/people.js"
 import { permissionsFor } from "../../services/permissions.js"
 
 const router = Router()
 
-export const presentMe = async (user) => ({
-  id: user.id,
-  username: user.username,
-  email: user.email,
-  role: user.role,
-  profilePicture: user.profilePicture,
-  locale: user.locale,
-  createdAt: user.createdAt,
-  region: user.regionId
-    ? await prisma.region.findUnique({ where: { id: user.regionId }, select: { id: true, name: true, polygon: true } })
-    : null,
-  permissions: await permissionsFor(user.role),
-})
+export const presentMe = async ({ id }) => {
+  const { region, team, deputy, standsInFor, ...user } = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      ...sessionUser,
+      password: true,
+      region: { select: { id: true, name: true, polygon: true } },
+      team: { select: { id: true, name: true } },
+      deputy: { select: { id: true, username: true, profilePicture: true } },
+    },
+  })
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    phone: user.phone,
+    hasPassword: Boolean(user.password),
+    role: user.role,
+    profilePicture: user.profilePicture,
+    locale: user.locale,
+    createdAt: user.createdAt,
+    region,
+    team,
+    away: user.awayFrom && !(user.awayUntil < new Date() && user.awayUntil) ? { from: user.awayFrom, until: user.awayUntil, isNow: isAway(user), deputy } : null,
+    standsInFor: standsInFor.filter((colleague) => isAway(colleague)).map(({ id, username, awayUntil }) => ({ id, username, until: awayUntil })),
+    permissions: await permissionsFor(user.role),
+  }
+}
 
 // The phone app keeps its own token. Browsers only ever get the cookie, which scripts can't read.
 const startSession = async (req, res, user) => {
@@ -34,15 +50,15 @@ const startSession = async (req, res, user) => {
   send(res, data)
 }
 
-router.post("/register", emailLimit, validate({ body: schemas.register }), async (req, res) => {
+router.post("/register", sendCodeLimit, validate({ body: schemas.register }), async (req, res) => {
   created(res, await auth.register(req.input.body))
 })
 
 router.post("/verify", codeLimit, validate({ body: schemas.verify }), async (req, res) => {
-  await startSession(req, res, await auth.verifyEmail(req.input.body))
+  await startSession(req, res, await auth.verifyContact(req.input.body))
 })
 
-router.post("/verify/resend", emailLimit, validate({ body: schemas.emailOnly }), async (req, res) => {
+router.post("/verify/resend", sendCodeLimit, validate({ body: schemas.contactOnly }), async (req, res) => {
   await auth.resendCode(req.input.body)
   done(res)
 })
@@ -59,7 +75,7 @@ router.post("/telegram", validate({ body: schemas.telegram }), async (req, res) 
   await startSession(req, res, await auth.loginWithTelegram(req.input.body))
 })
 
-router.post("/forgot-password", emailLimit, validate({ body: schemas.emailOnly }), async (req, res) => {
+router.post("/forgot-password", sendCodeLimit, validate({ body: schemas.contactOnly }), async (req, res) => {
   await auth.requestPasswordReset(req.input.body)
   done(res)
 })

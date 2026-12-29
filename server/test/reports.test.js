@@ -5,7 +5,7 @@ import { form, makeUser, openFile, photo, prisma, request, reset, square, startS
 
 let server, admin, officer, stranger, worker, hana, samuel, region, roads
 const { byRules } = await import("../src/services/triage.js")
-const { escalateOverdue } = await import("../src/modules/reports/reports.service.js")
+const { escalateOverdue } = await import("../src/modules/reports/reports.jobs.js")
 
 before(async () => (server = await startServer()))
 after(() => server.stop())
@@ -43,7 +43,7 @@ test("a report goes the whole way from sent to confirmed", async () => {
   const { id, code } = await send(hana, {}, [["images", await photo()]])
   assert.match(code, /^NG-\d{5}$/)
   await untilSorted(id)
-  assert.deepEqual((await read(officer, id)).actions, ["verify", "request-info", "reject", "edit"])
+  assert.deepEqual((await read(officer, id)).actions, ["verify", "request-info", "reject", "reassign", "merge", "edit"])
 
   await step(officer, id, "request-info", { note: "Which lane is it?" })
   assert.deepEqual((await read(hana, id)).actions, ["provide-info"])
@@ -120,7 +120,7 @@ test("sorting suggests, but keeps what the resident chose", async () => {
   const chosen = await send(hana, { categoryId: waste.id, isUrgent: true })
   await untilSorted(chosen.id)
   const kept = await read(officer, chosen.id)
-  assert.deepEqual([kept.category.name, kept.severity, kept.triage.category], ["Waste", "HIGH", "Roads"])
+  assert.deepEqual([kept.category.name, kept.severity, kept.triage.category], ["Waste", "CRITICAL", "Roads"])
   const open = await send(hana, { categoryId: undefined, title: "Fire near the road", description: "An exposed wire set the asphalt on fire" })
   await untilSorted(open.id)
   const sorted = await read(officer, open.id)

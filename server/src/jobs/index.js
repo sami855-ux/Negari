@@ -1,10 +1,22 @@
 import logger from "../lib/logger.js"
 import prisma from "../lib/prisma.js"
-import { escalateOverdue } from "../modules/reports/reports.service.js"
+import { removeFiles } from "../lib/storage.js"
+import { answerLateAlerts, escalateOverdue, passOnWaiting, remindHeld } from "../modules/reports/reports.jobs.js"
 
 const WEEK = 7 * 86_400_000
 
+const removeOldTalks = async () => {
+  const where = { updatedAt: { lt: new Date(Date.now() - 8 * WEEK) } }
+  const old = await prisma.botSession.findMany({ where })
+  removeFiles(old.flatMap(({ data }) => data.images ?? []))
+  return (await prisma.botSession.deleteMany({ where })).count
+}
+
 const JOBS = {
+  answerLateAlerts: { minutes: 1, run: answerLateAlerts },
+  passOnWaiting: { minutes: 10, run: passOnWaiting },
+  remindHeld: { minutes: 30, run: remindHeld },
+  removeOldTalks: { minutes: 720, run: removeOldTalks },
   escalateOverdue: { minutes: 10, run: escalateOverdue },
   removeOldCodes: {
     minutes: 60,

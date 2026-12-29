@@ -6,7 +6,10 @@ import { send } from "../../lib/http.js"
 import prisma from "../../lib/prisma.js"
 import { validate } from "../../middleware/validate.js"
 import { getSettings } from "../../services/settings.js"
-import { PUBLIC_STATUSES, codeOf, numberOf } from "../reports/reports.present.js"
+import { telegramName } from "../bots/telegram.js"
+import { covers, include, present as presentPlan, upcoming } from "../plans/plans.service.js"
+import { STAFF_EVENTS, codeOf, isPublic, numberOf, visible } from "../reports/reports.present.js"
+import { point } from "../reports/reports.schemas.js"
 import { medianHours } from "../stats/stats.routes.js"
 
 const router = Router()
@@ -18,22 +21,24 @@ router.use((_req, res, next) => {
 
 /** What the apps offer depends on how this server is set up. */
 router.get("/config", async (_req, res) => {
-  const { allowAnonymous, reopenDays } = await getSettings()
+  const { allowAnonymous, reopenDays, emergencyNumbers } = await getSettings()
   send(res, {
     allowAnonymous,
     reopenDays,
+    emergencyNumbers,
     voiceNotes: env.has.voice,
+    phoneNumbers: env.has.sms,
+    smsNumber: env.has.sms && env.SMS_WEBHOOK_SECRET ? (env.SMS_NUMBER ?? null) : null,
+    telegramBot: telegramName(),
     googleClientId: env.googleClientIds[0] ?? null,
     webUrl: new URL(env.FRONTEND_URL).origin,
   })
 })
 
-const visible = { isPublic: { not: false }, status: { in: PUBLIC_STATUSES } }
-
 router.get("/stats", async (_req, res) => {
   const [resolved, open, regions, hours] = await Promise.all([
-    prisma.report.count({ where: { status: "RESOLVED" } }),
-    prisma.report.count({ where: { status: { in: ["VERIFIED", "IN_PROGRESS"] } } }),
+    prisma.report.count({ where: { status: "RESOLVED", mergedIntoId: null } }),
+    prisma.report.count({ where: { status: { in: ["VERIFIED", "IN_PROGRESS"] }, mergedIntoId: null } }),
     prisma.region.count(),
     medianHours(),
   ])
@@ -69,23 +74,42 @@ router.get("/reports", async (_req, res) => {
   )
 })
 
+router.get("/regions", async (_req, res) =>
+  send(res, await prisma.region.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }))
+)
+
+/** With a point, only the work that reaches it. */
+router.get("/plans", validate({ query: point.partial() }), async (req, res) => {
+  const { latitude, longitude } = req.input.query
+  const plans = await prisma.plannedWork.findMany({ where: upcoming(), include, orderBy: { startsAt: "asc" }, take: 200 })
+  const isAsked = latitude !== undefined && longitude !== undefined
+  send(res, (isAsked ? plans.filter((plan) => covers(plan, { latitude, longitude })) : plans).map(presentPlan))
+})
+
 router.get("/track/:code", validate({ params: z.object({ code: z.string().max(20) }) }), async (req, res) => {
   const report = await prisma.report.findUnique({
     where: { number: numberOf(req.input.params.code) },
     include: {
       category: { select: { name: true } },
       location: { select: { city: true, region: true } },
-      events: { select: { id: true, type: true, actorRole: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      mergedInto: { select: { number: true } },
+      events: {
+        where: { type: { notIn: STAFF_EVENTS } },
+        select: { id: true, type: true, actorRole: true, createdAt: true },
+        orderBy: { createdAt: "asc" },
+      },
     },
   })
   if (!report) throw notFound("A report with this code")
-  const isOpen = report.isPublic !== false && PUBLIC_STATUSES.includes(report.status)
+  const isOpen = isPublic(report)
   send(res, {
     code: codeOf(report.number),
     title: isOpen ? report.title : null,
     category: report.category?.name ?? null,
     area: report.location.region ?? report.location.city,
     status: report.status,
+    hold: report.heldAt && { since: report.heldAt, reason: report.holdReason, until: report.holdUntil },
+    joinedTo: report.mergedInto ? codeOf(report.mergedInto.number) : null,
     createdAt: report.createdAt,
     resolvedAt: report.resolvedAt,
     trail: report.events.map(({ actorRole, ...event }) => ({ ...event, role: actorRole })),

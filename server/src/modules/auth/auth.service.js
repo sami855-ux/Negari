@@ -3,11 +3,14 @@ import bcrypt from "bcrypt"
 import { OAuth2Client } from "google-auth-library"
 import env from "../../config/env.js"
 import { badRequest, conflict, forbidden, unauthorized, unavailable } from "../../lib/errors.js"
+import { byContact, isPhone } from "../../lib/phone.js"
 import prisma from "../../lib/prisma.js"
 import { randomCode, randomToken, sha256 } from "../../lib/tokens.js"
 import { signOutEverywhere } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
 import { sendPasswordReset, sendVerificationCode } from "../../services/mailer.js"
+import { sendSms } from "../../services/sms.js"
+import { inLanguage } from "../../services/texts.js"
 
 const CODE_MINUTES = 10
 const CODE_TRIES = 5
@@ -19,47 +22,58 @@ export const hashPassword = (password) => bcrypt.hash(password, 10)
 
 const minutesFromNow = (minutes) => new Date(Date.now() + minutes * 60_000)
 
-export const sendCode = async (user) => {
+const CODE_SMS = {
+  en: (code) => `Your Negari code is ${code}. It works for 10 minutes. Never share it with anyone.`,
+  am: (code) => `የነጋሪ ኮድዎ ${code} ነው። ለ10 ደቂቃ ያገለግላል። ለማንም አይስጡ።`,
+}
+
+const hashCode = (address, purpose, code) => sha256(`${purpose}:${address}:${code}`)
+
+/** Purpose keeps codes apart: one that confirms a sign up can't set a password. */
+export const sendCode = async (user, address, purpose) => {
+  if (isPhone(address) && !env.has.sms) throw unavailable("Phone numbers are not set up on this server yet. Use an email address.")
   const code = randomCode()
   await prisma.$transaction([
-    prisma.oTPVerification.deleteMany({ where: { email: user.email } }),
-    prisma.oTPVerification.create({
-      data: { email: user.email, otp: sha256(`${user.email}:${code}`), expiresAt: minutesFromNow(CODE_MINUTES) },
-    }),
+    prisma.oTPVerification.deleteMany({ where: { address } }),
+    prisma.oTPVerification.create({ data: { address, otp: hashCode(address, purpose, code), expiresAt: minutesFromNow(CODE_MINUTES) } }),
   ])
-  await sendVerificationCode(user, code)
+  if (isPhone(address)) await sendSms(address, inLanguage(CODE_SMS, user.locale)(code))
+  else await sendVerificationCode({ ...user, email: address }, code)
 }
 
-export const register = async ({ username, email, password, locale }) => {
-  const existing = await prisma.user.findUnique({ where: { email } })
-  if (existing?.isVerified) throw conflict("An account with this email already exists. Sign in instead.", "EMAIL_TAKEN")
-  const data = { username, email, locale, password: await hashPassword(password) }
-  const user = existing
-    ? await prisma.user.update({ where: { id: existing.id }, data })
-    : await prisma.user.create({ data })
-  await sendCode(user)
-  return { email }
-}
-
-export const verifyEmail = async ({ email, code }) => {
-  const record = await prisma.oTPVerification.findFirst({ where: { email }, orderBy: { createdAt: "desc" } })
+export const useCode = async (address, purpose, code) => {
+  const record = await prisma.oTPVerification.findFirst({ where: { address }, orderBy: { createdAt: "desc" } })
   if (!record || record.expiresAt < new Date() || record.attempts >= CODE_TRIES) {
     throw badRequest("This code has expired. Ask for a new one.", "CODE_EXPIRED")
   }
-  if (record.otp !== sha256(`${email}:${code}`)) {
+  if (record.otp !== hashCode(address, purpose, code)) {
     await prisma.oTPVerification.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } })
-    throw badRequest("That code is not right. Check the email and try again.", "CODE_WRONG")
+    throw badRequest("That code is not right. Look at the message and try again.", "CODE_WRONG")
   }
-  const [user] = await prisma.$transaction([
-    prisma.user.update({ where: { email }, data: { isVerified: true } }),
-    prisma.oTPVerification.deleteMany({ where: { email } }),
-  ])
-  return user
+  await prisma.oTPVerification.deleteMany({ where: { address } })
 }
 
-export const resendCode = async ({ email }) => {
-  const user = await prisma.user.findUnique({ where: { email } })
-  if (user && !user.isVerified && user.isActive) await sendCode(user)
+export const register = async ({ username, contact, password, locale }) => {
+  const existing = await prisma.user.findUnique({ where: byContact(contact) })
+  if (existing?.isVerified) {
+    throw conflict(`An account with this ${isPhone(contact) ? "phone number" : "email"} already exists. Sign in instead.`, "CONTACT_TAKEN")
+  }
+  const data = { username, ...byContact(contact), locale, password: await hashPassword(password) }
+  const user = existing
+    ? await prisma.user.update({ where: { id: existing.id }, data })
+    : await prisma.user.create({ data })
+  await sendCode(user, contact, "verify")
+  return { contact }
+}
+
+export const verifyContact = async ({ contact, code }) => {
+  await useCode(contact, "verify", code)
+  return checkActive(await prisma.user.update({ where: byContact(contact), data: { isVerified: true } }))
+}
+
+export const resendCode = async ({ contact }) => {
+  const user = await prisma.user.findUnique({ where: byContact(contact) })
+  if (user && !user.isVerified && user.isActive) await sendCode(user, contact, "verify")
 }
 
 const checkActive = (user) => {
@@ -67,14 +81,14 @@ const checkActive = (user) => {
   return user
 }
 
-export const login = async ({ email, password }) => {
-  const user = await prisma.user.findUnique({ where: { email } })
+export const login = async ({ contact, password }) => {
+  const user = await prisma.user.findUnique({ where: byContact(contact) })
   const matches = await bcrypt.compare(password, user?.password ?? unusedHash)
-  if (!user?.password || !matches) throw unauthorized("The email or password is not right", "BAD_CREDENTIALS")
+  if (!user?.password || !matches) throw unauthorized("These details are not right. Check them and try again.", "BAD_CREDENTIALS")
   checkActive(user)
   if (!user.isVerified) {
-    await sendCode(user)
-    throw forbidden("Confirm your email first. We sent you a new code.", "EMAIL_NOT_VERIFIED", { email })
+    await sendCode(user, contact, "verify")
+    throw forbidden("Confirm that this is you first. We sent you a new code.", "NOT_VERIFIED", { contact })
   }
   await record(user, "LOGIN", { type: "USER", id: user.id, label: user.username }, "Signed in")
   return user
@@ -152,15 +166,23 @@ export const createPasswordLink = async (userId, minutes = RESET_MINUTES) => {
   return token
 }
 
-export const requestPasswordReset = async ({ email }) => {
-  const user = await prisma.user.findUnique({ where: { email } })
-  if (user?.isActive) await sendPasswordReset(user, await createPasswordLink(user.id))
+export const requestPasswordReset = async ({ contact }) => {
+  const user = await prisma.user.findUnique({ where: byContact(contact) })
+  if (!user?.isActive) return
+  if (isPhone(contact)) await sendCode(user, contact, "reset")
+  else await sendPasswordReset(user, await createPasswordLink(user.id))
 }
 
-export const resetPassword = async ({ token, password }) => {
-  const user = await prisma.user.findFirst({
-    where: { resetPasswordToken: sha256(token), resetPasswordExpire: { gt: new Date() } },
-  })
+const findForReset = async ({ token, contact, code }) => {
+  if (contact) {
+    await useCode(contact, "reset", code)
+    return prisma.user.findUnique({ where: byContact(contact) })
+  }
+  return prisma.user.findFirst({ where: { resetPasswordToken: sha256(token), resetPasswordExpire: { gt: new Date() } } })
+}
+
+export const resetPassword = async ({ password, ...proof }) => {
+  const user = await findForReset(proof)
   if (!user) throw badRequest("This link has expired. Ask for a new one.", "LINK_EXPIRED")
   await prisma.user.update({
     where: { id: user.id },
@@ -173,4 +195,30 @@ export const resetPassword = async ({ token, password }) => {
     },
   })
   signOutEverywhere(user.id)
+}
+
+export const requestContactChange = async (user, { contact }) => {
+  const taken = await prisma.user.findUnique({ where: byContact(contact) })
+  if (taken?.id === user.id) throw badRequest("You already use this one", "SAME_CONTACT")
+  if (taken?.isVerified) throw conflict("Another account already uses this", "CONTACT_TAKEN")
+  await sendCode(user, contact, `contact:${user.id}`)
+}
+
+/** Someone who sent reports by SMS and later adds that number to an account keeps those reports. */
+export const changeContact = async (user, { contact, code }) => {
+  await useCode(contact, `contact:${user.id}`, code)
+  await prisma.$transaction(async (db) => {
+    const shell = await db.user.findUnique({ where: byContact(contact) })
+    if (shell?.isVerified) throw conflict("Another account already uses this", "CONTACT_TAKEN")
+    if (shell) {
+      await db.report.updateMany({ where: { reporterId: shell.id }, data: { reporterId: user.id } })
+      await db.reportEvent.updateMany({ where: { actorId: shell.id }, data: { actorId: user.id } })
+      await db.reportSupport.deleteMany({ where: { userId: shell.id } })
+      await db.user.update({
+        where: { id: shell.id },
+        data: { username: "Former member", phone: null, email: null, password: null, isActive: false, deletedAt: new Date() },
+      })
+    }
+    await db.user.update({ where: { id: user.id }, data: byContact(contact) })
+  })
 }

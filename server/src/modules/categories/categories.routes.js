@@ -20,8 +20,8 @@ const log = (req, category, what) =>
   record(req.user, "CATEGORY_CHANGED", { type: "CATEGORY", id: category.id, label: category.name }, `${what} the category ${category.name}`)
 
 router.get("/", async (_req, res) => {
-  const rows = await prisma.reportCategory.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { reports: true } } } })
-  send(res, rows.map(({ _count, ...category }) => ({ ...category, reportCount: _count.reports })))
+  const rows = await prisma.reportCategory.findMany({ orderBy: { name: "asc" }, include: { team: { select: { id: true, name: true, kind: true } }, _count: { select: { reports: true } } } })
+  send(res, rows.map(({ _count, teamId: _team, ...category }) => ({ ...category, reportCount: _count.reports })))
 })
 
 router.use(requireUser, requirePermission("canManageCategories"))

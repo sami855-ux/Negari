@@ -15,6 +15,7 @@ const { startRealtime } = await import("../src/realtime/socket.js")
 const { clearPolicyCache } = await import("../src/services/permissions.js")
 export const { default: prisma } = await import("../src/lib/prisma.js")
 export const { outbox } = await import("../src/services/mailer.js")
+export const { smsOutbox } = await import("../src/services/sms.js")
 
 export const PASSWORD = "Correct-horse-1"
 const hash = await bcrypt.hash(PASSWORD, 4)
@@ -40,6 +41,7 @@ export const reset = async () => {
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map(({ tablename }) => `"${tablename}"`).join(", ")} RESTART IDENTITY CASCADE`)
   clearPolicyCache()
   outbox.length = 0
+  smsOutbox.length = 0
 }
 
 export const request = async (method, path, { body, token, headers = {} } = {}) => {
@@ -75,10 +77,22 @@ export const square = (west, south, size = 1) => ({
   coordinates: [[[west, south], [west + size, south], [west + size, south + size], [west, south + size], [west, south]]],
 })
 
-export const photo = async (withLocation = false) => {
+const degrees = (value) => `${Math.floor(value * 1e6)}/1000000 0/1 0/1`
+
+/** With a place or a time, the photo carries the tags a phone would write. */
+export const photo = async (tags) => {
   const image = sharp({ create: { width: 900, height: 600, channels: 3, background: "#889" } }).jpeg()
-  const data = await (withLocation
-    ? image.withExif({ IFD0: { Make: "SecretPhone" }, IFD3: { GPSLatitude: "9/1 0/1 0/1", GPSLatitudeRef: "N" } })
+  const place = tags === true ? { latitude: 9 } : tags
+  const data = await (place
+    ? image.withExif({
+        IFD0: { Make: "SecretPhone" },
+        IFD2: place.taken ? { DateTimeOriginal: place.taken } : {},
+        IFD3: {
+          GPSLatitude: degrees(place.latitude),
+          GPSLatitudeRef: "N",
+          ...(place.longitude && { GPSLongitude: degrees(place.longitude), GPSLongitudeRef: "E" }),
+        },
+      })
     : image
   ).toBuffer()
   return new Blob([data], { type: "image/jpeg" })

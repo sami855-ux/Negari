@@ -37,7 +37,7 @@ const send = async (to, content) => {
 
 export const sendVerificationCode = (user, code) =>
   send(user.email, {
-    title: "Confirm your email",
+    title: "Your Negari code",
     lines: [`Hello ${user.username}, enter this code in Negari. It works for 10 minutes.`],
     code,
   })
@@ -54,4 +54,11 @@ export const sendInvite = (user, token, role) =>
     title: "You're invited to Negari",
     lines: [`Hello ${user.username}, an administrator added you as ${role}. Set your password to start. The link works for 3 days.`],
     action: { label: "Set your password", url: `${env.FRONTEND_URL}/reset-password/${token}?welcome=1` },
+  })
+
+export const sendPartnerRequest = (team, { code, title, note, link }) =>
+  send(team.email, {
+    title: `${code}: ${title}`,
+    lines: [`Hello ${team.name}, Negari has a report for you.`, note, "Open it to see the photos and the place, to say when you will come, and to mark it as fixed."].filter(Boolean),
+    action: { label: "Open the report", url: link },
   })

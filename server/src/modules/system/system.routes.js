@@ -5,6 +5,7 @@ import prisma from "../../lib/prisma.js"
 import { requirePermission, requireRole, requireUser } from "../../middleware/auth.js"
 import { jobStatus } from "../../jobs/index.js"
 import { record } from "../../services/activity.js"
+import { telegramName } from "../bots/telegram.js"
 
 const router = Router()
 router.use(requireUser, requireRole("ADMIN"), requirePermission("canManageSettings"))
@@ -25,7 +26,8 @@ router.get("/health", async (_req, res) => {
       ai: env.has.ai,
       voiceNotes: env.has.voice,
       google: env.has.google,
-      telegram: env.has.telegram,
+      telegram: env.has.telegram ? (telegramName() ?? true) : false,
+      sms: env.smsProvider ?? false,
     },
   })
 })
@@ -35,9 +37,9 @@ router.get("/export.json", async (req, res) => {
   const people = {
     omit: { password: true, resetPasswordToken: true, resetPasswordExpire: true, googleId: true, telegramId: true, tokenVersion: true },
   }
-  const [users, reports, categories, regions, events, comments, feedback, policies, settings] = await Promise.all([
+  const [users, reports, categories, regions, events, comments, feedback, policies, settings, teams, shifts, plans, costs] = await Promise.all([
     prisma.user.findMany(people),
-    prisma.report.findMany({ include: { location: true } }),
+    prisma.report.findMany({ include: { location: true }, omit: { partnerToken: true } }),
     prisma.reportCategory.findMany(),
     prisma.region.findMany(),
     prisma.reportEvent.findMany(),
@@ -45,6 +47,10 @@ router.get("/export.json", async (req, res) => {
     prisma.feedback.findMany(),
     prisma.systemPolicy.findMany(),
     prisma.systemSetting.findMany(),
+    prisma.team.findMany(),
+    prisma.shift.findMany(),
+    prisma.plannedWork.findMany(),
+    prisma.reportCost.findMany(),
   ])
   const anonymous = new Set(reports.filter(({ isAnonymous }) => isAnonymous).map(({ id }) => id))
   const reporterOf = Object.fromEntries(reports.map(({ id, reporterId }) => [id, reporterId]))
@@ -62,6 +68,10 @@ router.get("/export.json", async (req, res) => {
     feedback,
     policies,
     settings,
+    teams,
+    shifts,
+    plans,
+    costs,
   })
 })
 

@@ -42,16 +42,16 @@ if (SEED_DEMO === "true") {
     type: "Polygon",
     coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]],
   })
-  const region = (name, polygon) => prisma.region.create({ data: { name, polygon } })
-  const bole = await region("Bole", square(38.76, 8.96, 38.83, 9.02))
-  const kirkos = await region("Kirkos", square(38.73, 8.98, 38.76, 9.025))
-  const arada = await region("Arada", square(38.72, 9.025, 38.78, 9.06))
+  const region = (name, polygon, budget) => prisma.region.create({ data: { name, polygon, budget } })
+  const bole = await region("Bole", square(38.76, 8.96, 38.83, 9.02), 900_000)
+  const kirkos = await region("Kirkos", square(38.73, 8.98, 38.76, 9.025), 600_000)
+  const arada = await region("Arada", square(38.72, 9.025, 38.78, 9.06), 450_000)
 
   const user = (username, role, extra = {}) =>
     prisma.user.create({
       data: { username, role, email: `${username.split(" ")[0].toLowerCase()}@demo.negari.et`, password, isVerified: true, createdAt: ago(24 * 90), ...extra },
     })
-  await user("Meron Tadesse", "ADMIN")
+  const admin = await user("Meron Tadesse", "ADMIN")
   const officers = [
     await user("Dawit Bekele", "OFFICER", { regionId: bole.id }),
     await user("Selam Girma", "OFFICER", { regionId: kirkos.id }),
@@ -64,13 +64,19 @@ if (SEED_DEMO === "true") {
     await user("Rahel Tesfaye", "WORKER", { regionId: bole.id }),
   ]
   const citizens = [
-    await user("Hana Solomon", "CITIZEN"),
+    await user("Hana Solomon", "CITIZEN", { regionId: bole.id }),
     await user("Samuel Desta", "CITIZEN"),
     await user("Liya Abera", "CITIZEN"),
     await user("Nahom Kifle", "CITIZEN"),
   ]
   const categories = Object.fromEntries((await prisma.reportCategory.findMany()).map(({ name, id }) => [name, id]))
   const areas = { bole: [bole, 0], kirkos: [kirkos, 1], arada: [arada, 2] }
+
+  const team = (name, kind, names, extra) =>
+    prisma.team.create({ data: { name, kind, categories: { connect: names.map((category) => ({ name: category })) }, ...extra } })
+  await team("Road crew", "INTERNAL", ["Roads"], { leadId: officers[0].id, members: { connect: [officers[0], workers[0], workers[3]].map(({ id }) => ({ id })) } })
+  await team("Water utility", "PARTNER", ["Water and drainage"], { email: "desk@water.demo.negari.et" })
+  await team("Power utility", "PARTNER", ["Electricity", "Street lights"], { email: "desk@power.demo.negari.et" })
 
   // title, description, category, area, place, severity, status, hours since it was sent, hours it took, address
   const REPORTS = [
@@ -92,10 +98,28 @@ if (SEED_DEMO === "true") {
     ["Full bins behind the market", "Dogs have opened the bags.", "Waste", "arada", 9.0334, 38.7489, "LOW", "REJECTED", 110, 0, "Piassa"],
     ["Bus shelter roof has come loose", "One corner lifts when it is windy.", "Public safety", "bole", 8.9952, 38.7785, "MEDIUM", "VERIFIED", 26, 0, "Friendship Square", { worker: "Abebe Worku" }],
     ["Traffic sign knocked over", "The stop sign lies on the pavement and nobody slows down.", "Roads", "bole", 9.0077, 38.7939, "HIGH", "IN_PROGRESS", 18, 0, "Gerji Road", { worker: "Rahel Tesfaye" }],
+    ["Pothole is back near Edna Mall", "The patch from last month came loose after the rain.", "Roads", "bole", 8.9976, 38.7869, "MEDIUM", "RESOLVED", 1500, 70, "Bole Medhanialem Road", { stars: 3 }],
+    ["Hole in the right lane at Edna Mall", "Two cars lost a tyre here this week.", "Roads", "bole", 8.9974, 38.7867, "HIGH", "RESOLVED", 3100, 49, "Bole Medhanialem Road", { stars: 4 }],
+    ["Road surface breaking up", "The asphalt is lifting along the whole bus stop.", "Roads", "bole", 8.9975, 38.787, "MEDIUM", "RESOLVED", 5200, 88, "Bole Medhanialem Road", { stars: 4 }],
+    ["Drain blocked again at the junction", "The water stands knee deep after every rain.", "Water and drainage", "bole", 9.0134, 38.7903, "HIGH", "RESOLVED", 1900, 40, "Megenagna", { stars: 4 }],
+    ["Flooded crossing at Megenagna", "People walk on the road to get around the water.", "Water and drainage", "bole", 9.0132, 38.7901, "MEDIUM", "RESOLVED", 3900, 66, "Megenagna", { stars: 5 }],
+    ["Street sign bent into the road", "Buses have to swing around it.", "Roads", "bole", 9.0021, 38.7911, "MEDIUM", "IN_PROGRESS", 70, 0, "Rwanda Street", { worker: "Abebe Worku" }],
+    ["Pavement slab missing by the kiosk", "It is hard to see in the evening.", "Roads", "bole", 9.0049, 38.7756, "MEDIUM", "PENDING", 6, 0, null, { channel: "SMS" }],
+    ["Big hole beside the bus stop", "Cars drive around it on the wrong side.", "Roads", "bole", 8.9977, 38.787, "MEDIUM", "PENDING", 1, 0, "Bole Medhanialem Road"],
   ]
 
+  const MATERIALS = {
+    Roads: "Cold asphalt",
+    Waste: "Heavy duty sacks",
+    "Water and drainage": "Pipe sealant and gravel",
+    "Street lights": "Lamps",
+    Electricity: "Insulated cable ties",
+    "Public safety": "Cement",
+    "Parks and trees": "Mulch",
+  }
+
   for (const [index, row] of REPORTS.entries()) {
-    const [title, description, category, area, latitude, longitude, severity, status, sent, took, address, { stars, comment, worker: name } = {}] = row
+    const [title, description, category, area, latitude, longitude, severity, status, sent, took, address, { stars, comment, worker: name, channel = "APP" } = {}] = row
     const [zone, officerIndex] = areas[area]
     const officer = officers[officerIndex]
     const worker = workers.find(({ username, regionId }) => (name ? username === name : regionId === zone.id))
@@ -125,6 +149,9 @@ if (SEED_DEMO === "true") {
         createdAt: at,
         dueAt: later(SLA[severity]),
         isAnonymous: index % 7 === 3,
+        channel,
+        isApproximate: channel === "SMS",
+        handedAt: at,
         verifiedAt: verified ? later(2) : null,
         assignedAt: assigned ? later(3) : null,
         inProgressAt: status === "IN_PROGRESS" ? later(6) : null,
@@ -141,10 +168,63 @@ if (SEED_DEMO === "true") {
         ...(assigned && { assignedToWorker: { connect: { id: worker.id } } }),
         events: { create: events },
         supports: { create: citizens.slice(0, index % 4).filter(({ id }) => id !== reporter.id).map(({ id }) => ({ userId: id })) },
+        ...(status === "RESOLVED" && {
+          costs: {
+            create: [
+              { kind: "MATERIAL", name: MATERIALS[category], quantity: 4 + (index % 5), unit: "bags", unitPrice: 850 + index * 40, addedById: worker.id, createdAt: later(took) },
+              { kind: "LABOR", name: "Crew of two", quantity: 1 + (index % 3), unit: "days", unitPrice: 2400, addedById: worker.id, createdAt: later(took) },
+            ],
+          },
+        }),
         ...(stars && { feedback: { create: { rating: stars, comment, createdAt: later(took + 6) } } }),
       },
     })
   }
+
+  const find = (title) => prisma.report.findFirstOrThrow({ where: { title } })
+  const note = (report, type, person, hours, extra) =>
+    prisma.reportEvent.create({ data: { reportId: report.id, type, actorId: person?.id, actorRole: person?.role, createdAt: ago(hours), ...extra } })
+
+  const sign = await find("Street sign bent into the road")
+  await prisma.report.update({
+    where: { id: sign.id },
+    data: { heldAt: ago(20), holdReason: "PARTS", holdNote: "The new post comes from the workshop on Thursday.", holdUntil: ago(-48) },
+  })
+  await note(sign, "HELD", workers[0], 20, { label: "PARTS", note: "The new post comes from the workshop on Thursday." })
+
+  const manhole = await find("Open manhole on the school route")
+  await prisma.report.update({
+    where: { id: manhole.id },
+    data: { isDanger: true, alertedAt: ago(9), alertAnsweredAt: ago(8.9), alertAnsweredById: officers[0].id, alertTo: [officers[0].id] },
+  })
+  await note(manhole, "ALERTED", null, 9)
+  await note(manhole, "ALERT_ANSWERED", officers[0], 8.9)
+
+  const tree = await find("Fallen tree blocks the footpath")
+  await prisma.report.update({ where: { id: tree.id }, data: { proof: { place: "AT", distance: 14, source: "PHOTO", takenAt: ago(190), isOld: false } } })
+
+  const everyDay = [0, 1, 2, 3, 4, 5, 6]
+  await prisma.shift.createMany({
+    data: [
+      { userId: officers[0].id, regionId: bole.id, days: everyDay, startsAt: 7 * 60, endsAt: 19 * 60 },
+      { userId: officers[1].id, days: everyDay, startsAt: 19 * 60, endsAt: 7 * 60 },
+    ],
+  })
+  const plan = (title, description, category, area, latitude, longitude, radius, place, start, length) =>
+    prisma.plannedWork.create({
+      data: { title, description, categoryId: categories[category], regionId: area.id, latitude, longitude, radius, place, startsAt: ago(-start), endsAt: ago(-start - length), createdById: officers[0].id },
+    })
+  await plan("Water is off for a new pipe", "Please keep some water ready for the day.", "Water and drainage", bole, 8.9995, 38.788, 700, "Between Edna Mall and Rwanda Street", 40, 9)
+  await plan("New surface on Cameroon Street", "One lane stays open. Buses stop at the corner.", "Roads", bole, 9.0062, 38.7988, 400, "Cameroon Street", 112, 60)
+  await plan("Power is off while poles are changed", null, "Electricity", arada, 9.0355, 38.753, 500, "Piassa", -2, 7)
+
+  await prisma.systemSetting.create({
+    data: {
+      key: "general",
+      value: { emergencyNumbers: [{ label: "Police", number: "991" }, { label: "Ambulance", number: "907" }, { label: "Fire brigade", number: "939" }] },
+    },
+  })
+  console.log(`${admin.username} runs the demo office`)
 
   const talk = await prisma.conversation.create({ data: { participantAId: officers[0].id, participantBId: workers[0].id } })
   const lines = [

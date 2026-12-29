@@ -10,14 +10,20 @@ export const sessionUser = {
   id: true,
   username: true,
   email: true,
+  phone: true,
   role: true,
   regionId: true,
+  teamId: true,
   profilePicture: true,
   isVerified: true,
   isActive: true,
   locale: true,
   tokenVersion: true,
   createdAt: true,
+  awayFrom: true,
+  awayUntil: true,
+  deputyId: true,
+  standsInFor: { select: { id: true, username: true, awayFrom: true, awayUntil: true } },
 }
 
 const authenticate = async (req) => {

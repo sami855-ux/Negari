@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "canSendNotifications",
   "canRespondToFeedback",
   "canManageFeedback",
+  "canPlanWork",
 ]
 
 const allow = (...names) => Object.fromEntries(PERMISSIONS.map((name) => [name, names.includes(name)]))
@@ -33,7 +34,8 @@ export const DEFAULTS = {
     "canExportReports",
     "canViewAnalytics",
     "canSendNotifications",
-    "canRespondToFeedback"
+    "canRespondToFeedback",
+    "canPlanWork"
   ),
   ADMIN: allow(...PERMISSIONS),
 }

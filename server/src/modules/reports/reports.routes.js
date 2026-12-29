@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { z } from "zod"
 import { badRequest, forbidden } from "../../lib/errors.js"
 import { toCsv } from "../../lib/csv.js"
 import { boundingBox, distanceMeters } from "../../lib/geo.js"
@@ -17,7 +18,10 @@ import { TEXTS } from "../../services/texts.js"
 import { transcribe } from "../../services/triage.js"
 import { person } from "../users/users.service.js"
 import { loadReport, scopeFor } from "./reports.access.js"
-import { PUBLIC_STATUSES, codeOf, included, isStaff, numberOf, present } from "./reports.present.js"
+import { listAlerts } from "./reports.alerts.js"
+import { addCost, removeCost, sumOf } from "./reports.costs.js"
+import { merge, separate } from "./reports.merge.js"
+import { codeOf, included, isStaff, lateReports, numberOf, present, visible } from "./reports.present.js"
 import * as schemas from "./reports.schemas.js"
 import * as reports from "./reports.service.js"
 
@@ -36,7 +40,7 @@ const viewsReports = (req, _res, next) => {
   next()
 }
 
-const buildWhere = (user, { status, severity, q, overdue, unassigned, from, to, officerId, workerId, ...rest }) => ({
+const buildWhere = (user, { status, severity, q, overdue, unassigned, held, danger, from, to, officerId, workerId, ...rest }) => ({
   AND: [
     scopeFor(user),
     {
@@ -44,12 +48,15 @@ const buildWhere = (user, { status, severity, q, overdue, unassigned, from, to, 
       ...(severity?.length && { severity: { in: severity } }),
       ...(rest.categoryId && { categoryId: rest.categoryId }),
       ...(rest.regionId && { regionId: rest.regionId }),
+      ...(rest.teamId && { teamId: rest.teamId }),
+      ...(held && { heldAt: { not: null } }),
+      ...(danger && { isDanger: true }),
       ...(officerId && { assignedToId: officerId }),
       ...(workerId && { assignedToWorkerId: workerId }),
       ...(unassigned && { assignedToWorkerId: null }),
       ...((from || to) && { createdAt: { gte: from, lte: to } }),
     },
-    overdue ? { dueAt: { lt: new Date() }, status: { notIn: ["RESOLVED", "REJECTED"] } } : {},
+    overdue ? lateReports() : {},
     q
       ? {
           OR: [
@@ -89,8 +96,8 @@ router.get("/feed", validate({ query: schemas.feed }), async (req, res) => {
   const { page, pageSize, latitude, longitude, radius, status, categoryId } = req.input.query
   const here = latitude !== undefined && longitude !== undefined ? { latitude, longitude } : null
   const where = {
-    status: { in: status?.length ? status : PUBLIC_STATUSES },
-    isPublic: { not: false },
+    ...visible,
+    ...(status?.length && { status: { in: status } }),
     ...(categoryId && { categoryId }),
     ...(here && { location: boundingBox(here, radius) }),
   }
@@ -109,11 +116,13 @@ router.get("/nearby", validate({ query: schemas.nearby }), async (req, res) =>
   send(res, await reports.findNearby(req.input.query, req.user))
 )
 
+router.get("/alerts", requireRole("OFFICER", "ADMIN"), async (req, res) => send(res, await listAlerts(req.user)))
+
 router.get("/export.csv", requirePermission("canExportReports"), viewsReports, validate({ query: schemas.list }), async (req, res) => {
   const { page: _page, pageSize: _size, sort, ...filters } = req.input.query
   const rows = await prisma.report.findMany({
     where: buildWhere(req.user, filters),
-    include: included(req.user.id),
+    include: { ...included(req.user.id), costs: { select: { quantity: true, unitPrice: true } } },
     orderBy: ORDER[sort],
     take: 10_000,
   })
@@ -129,6 +138,7 @@ router.get("/export.csv", requirePermission("canExportReports"), viewsReports, v
       ["Latitude", (row) => row.location.latitude],
       ["Longitude", (row) => row.location.longitude],
       ["Reported by", (row) => (row.isAnonymous ? "Anonymous" : row.reporter.username)],
+      ["Team", (row) => row.team?.name],
       ["Officer", (row) => row.assignedTo?.username],
       ["Worker", (row) => row.assignedToWorker?.username],
       ["Supporters", (row) => row._count.supports],
@@ -136,6 +146,7 @@ router.get("/export.csv", requirePermission("canExportReports"), viewsReports, v
       ["Due", (row) => row.dueAt],
       ["Resolved", (row) => row.resolvedAt],
       ["Rating", (row) => row.feedback?.rating],
+      ["Costs", (row) => sumOf(row.costs)],
     ],
     rows
   )
@@ -179,7 +190,7 @@ const stepWithPhotos = (path, schema, run, check = () => {}) =>
   router.post(`/:id/${path}`, once, proofFiles, validate({ params: id, body: schema }), async (req, res) => {
     check(req)
     const photos = await images(req.files, "proof")
-    send(res, await orRemove(photos, run(req.input.params.id, req.input.body, photos, req.user, req.can)))
+    send(res, await orRemove(photos, run(req.input.params.id, req.input.body, photos, req.user, req.can, req.files)))
   })
 
 step("verify", schemas.verify, reports.verify)
@@ -190,11 +201,25 @@ step("reassign", schemas.reassign, reports.reassign)
 step("start", null, (reportId, _body, user, can) => reports.start(reportId, user, can))
 step("confirm", schemas.confirm, reports.confirm)
 step("reopen", schemas.reason, reports.reopen)
+step("hold", schemas.hold, reports.hold)
+step("resume", null, (reportId, _body, user, can) => reports.resume(reportId, user, can))
+step("hand-back", schemas.reason, reports.handBack)
+step("answer-alert", null, (reportId, _body, user, can) => reports.answerAlert(reportId, user, can))
+step("merge", schemas.merge, async (reportId, body, user, can) => reports.getReport(await merge(reportId, body, user, can), user, can))
+step("separate", null, async (reportId, _body, user, can) => {
+  await separate(reportId, user, can)
+  return reports.getReport(reportId, user, can)
+})
+step("costs", schemas.cost, addCost)
 stepWithPhotos("provide-info", schemas.reason, reports.provideInfo)
 stepWithPhotos("progress", schemas.reason, reports.progress)
 stepWithPhotos("resolve", schemas.resolve, reports.resolve, (req) => {
   if (req.user.role === "WORKER" && !req.files?.length) throw badRequest("Add a photo of the finished work", "PHOTO_NEEDED")
 })
+
+router.delete("/:id/costs/:costId", validate({ params: id.extend({ costId: z.uuid() }) }), async (req, res) =>
+  send(res, await removeCost(req.input.params.id, req.input.params.costId, req.user, req.can))
+)
 
 router.put("/:id/support", validate({ params: id }), async (req, res) =>
   send(res, await reports.setSupport(req.input.params.id, req.user, req.can, true))

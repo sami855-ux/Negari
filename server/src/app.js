@@ -11,18 +11,23 @@ import { errorHandler, unknownRoute } from "./middleware/error-handler.js"
 import { apiLimit } from "./middleware/limits.js"
 import activity from "./modules/activity/activity.routes.js"
 import auth from "./modules/auth/auth.routes.js"
+import bots from "./modules/bots/bots.routes.js"
 import categories from "./modules/categories/categories.routes.js"
 import feedback from "./modules/feedback/feedback.routes.js"
 import me from "./modules/me/me.routes.js"
 import messages from "./modules/messages/messages.routes.js"
 import notifications from "./modules/notifications/notifications.routes.js"
+import partner from "./modules/partner/partner.routes.js"
+import plans from "./modules/plans/plans.routes.js"
 import policies from "./modules/policies/policies.routes.js"
 import publicRoutes from "./modules/public/public.routes.js"
 import regions from "./modules/regions/regions.routes.js"
 import reports from "./modules/reports/reports.routes.js"
 import settings from "./modules/settings/settings.routes.js"
+import shifts from "./modules/shifts/shifts.routes.js"
 import stats from "./modules/stats/stats.routes.js"
 import system from "./modules/system/system.routes.js"
+import teams from "./modules/teams/teams.routes.js"
 import users from "./modules/users/users.routes.js"
 
 const app = express()
@@ -55,6 +60,11 @@ app.use("/api/activity", activity)
 app.use("/api/stats", stats)
 app.use("/api/settings", settings)
 app.use("/api/system", system)
+app.use("/api/teams", teams)
+app.use("/api/shifts", shifts)
+app.use("/api/plans", plans)
+app.use("/api/partner", partner)
+app.use("/api/bots", bots)
 app.use(unknownRoute)
 app.use(errorHandler)
 

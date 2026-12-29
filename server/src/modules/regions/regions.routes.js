@@ -6,7 +6,7 @@ import prisma from "../../lib/prisma.js"
 import { requirePermission, requireUser } from "../../middleware/auth.js"
 import { validate } from "../../middleware/validate.js"
 import { record } from "../../services/activity.js"
-import { OPEN, person } from "../users/users.service.js"
+import { openReports, person } from "../users/users.service.js"
 
 const router = Router()
 router.use(requireUser)
@@ -20,6 +20,7 @@ const body = z.object({
   name: z.string().trim().min(2, "Enter a name").max(80),
   polygon,
   officerIds: z.array(z.uuid()).default([]),
+  budget: z.number().min(0).max(100_000_000_000).nullish(),
 })
 
 const setOfficers = async (regionId, officerIds) => {
@@ -37,11 +38,12 @@ const load = async (where) => {
     orderBy: { name: "asc" },
     include: {
       users: { where: { role: { in: ["OFFICER", "WORKER"] }, deletedAt: null }, select: person },
-      _count: { select: { reports: { where: { status: { in: OPEN } } } } },
+      _count: { select: { reports: { where: openReports } } },
     },
   })
   return rows.map(({ _count, users, ...region }) => ({
     ...region,
+    budget: region.budget === null ? null : Number(region.budget),
     officers: users.filter(({ role }) => role === "OFFICER"),
     workers: users.filter(({ role }) => role === "WORKER"),
     openReports: _count.reports,

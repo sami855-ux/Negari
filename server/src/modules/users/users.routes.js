@@ -5,8 +5,9 @@ import { created, done, id, pageMeta, pageQuery, send, toPage } from "../../lib/
 import prisma from "../../lib/prisma.js"
 import { requirePermission, requireUser } from "../../middleware/auth.js"
 import { validate } from "../../middleware/validate.js"
-import { email, username } from "../auth/auth.schemas.js"
-import { OPEN, closeAccount, contactFilter, invite, listed, person, updateUser } from "./users.service.js"
+import { isAway } from "../../services/people.js"
+import { contact, username } from "../auth/auth.schemas.js"
+import { closeAccount, contactFilter, invite, listed, openReports, person, updateUser } from "./users.service.js"
 
 const router = Router()
 router.use(requireUser)
@@ -25,7 +26,7 @@ router.get("/", requirePermission("canViewUsers"), validate({ query: listQuery }
   const base = {
     deletedAt: null,
     ...(status && { isActive: status === "active" }),
-    ...(q && { OR: [{ username: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] }),
+    ...(q && { OR: [{ username: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/^0/, "") } }] }),
   }
   const where = { ...base, ...(role && { role }) }
   const [users, total, roles] = await Promise.all([
@@ -44,16 +45,48 @@ router.get("/workers", requirePermission("canAssignReports"), async (req, res) =
       isOnline: true,
       regionId: true,
       region: { select: { name: true } },
-      _count: { select: { reportsAssignedToWorker: { where: { status: { in: OPEN } } } } },
+      teamId: true,
+      team: { select: { name: true } },
+      awayFrom: true,
+      awayUntil: true,
+      _count: { select: { reportsAssignedToWorker: { where: openReports } } },
     },
   })
-  const rows = workers.map(({ _count, regionId, region, ...worker }) => ({
+  const rows = workers.map(({ _count, regionId, region, teamId, team, awayFrom, awayUntil, ...worker }) => ({
     ...worker,
     region: region?.name ?? null,
+    teamId,
+    team: team?.name ?? null,
+    away: isAway({ awayFrom, awayUntil }) ? { until: awayUntil } : null,
     isNearby: Boolean(regionId) && regionId === req.user.regionId,
     openTasks: _count.reportsAssignedToWorker,
   }))
-  send(res, rows.sort((a, b) => b.isNearby - a.isNearby || a.openTasks - b.openTasks || a.username.localeCompare(b.username)))
+  send(res, rows.sort((a, b) => Boolean(a.away) - Boolean(b.away) || b.isNearby - a.isNearby || a.openTasks - b.openTasks || a.username.localeCompare(b.username)))
+})
+
+/** Who can take over a report or stand in for someone. */
+router.get("/officers", requirePermission("canAssignReports"), async (_req, res) => {
+  const officers = await prisma.user.findMany({
+    where: { role: "OFFICER", isActive: true, deletedAt: null },
+    select: {
+      ...person,
+      isOnline: true,
+      awayFrom: true,
+      awayUntil: true,
+      region: { select: { name: true } },
+      team: { select: { name: true } },
+      _count: { select: { reportsAssignedToMe: { where: openReports } } },
+    },
+    orderBy: { username: "asc" },
+  })
+  const rows = officers.map(({ _count, region, team, awayFrom, awayUntil, ...officer }) => ({
+    ...officer,
+    region: region?.name ?? null,
+    team: team?.name ?? null,
+    away: isAway({ awayFrom, awayUntil }) ? { until: awayUntil } : null,
+    openReports: _count.reportsAssignedToMe,
+  }))
+  send(res, rows.sort((a, b) => Boolean(a.away) - Boolean(b.away) || a.openReports - b.openReports))
 })
 
 router.get("/contacts", validate({ query: z.object({ q: z.string().trim().max(100).default("") }) }), async (req, res) => {
@@ -76,7 +109,7 @@ router.get("/:id", requirePermission("canViewUsers"), validate({ params: id }), 
   if (!user) throw notFound("This person")
   const mine = { CITIZEN: "reporterId", WORKER: "assignedToWorkerId", OFFICER: "assignedToId" }[user.role]
   // An anonymous report must not turn up under the name of the person who sent it.
-  const where = mine && { [mine]: user.id, ...(user.role === "CITIZEN" && { isAnonymous: false }) }
+  const where = mine && { [mine]: user.id, ...(user.role !== "CITIZEN" && { mergedIntoId: null }), ...(user.role === "CITIZEN" && { isAnonymous: false }) }
   const [statuses, rating, reports] = await Promise.all([
     where ? prisma.report.groupBy({ by: ["status"], where, _count: true }) : [],
     mine && mine !== "reporterId" ? prisma.feedback.aggregate({ where: { report: { [mine]: user.id } }, _avg: { rating: true }, _count: true }) : null,
@@ -100,7 +133,7 @@ router.get("/:id", requirePermission("canViewUsers"), validate({ params: id }), 
 router.post(
   "/invite",
   requirePermission("canAssignUserRoles"),
-  validate({ body: z.object({ username, email, role, regionId: regionId.default(null) }) }),
+  validate({ body: z.object({ username, contact, role, regionId: regionId.default(null), teamId: z.uuid().nullable().default(null) }) }),
   async (req, res) => created(res, await invite(req.input.body, req.user))
 )
 
@@ -109,7 +142,18 @@ router.patch(
   requirePermission("canEditUsers"),
   validate({
     params: id,
-    body: z.object({ username: username.optional(), role: role.optional(), regionId: regionId.optional(), isActive: z.boolean().optional() }),
+    body: z
+      .object({
+        username,
+        role,
+        regionId,
+        teamId: z.uuid().nullable(),
+        isActive: z.boolean(),
+        awayFrom: z.coerce.date().nullable(),
+        awayUntil: z.coerce.date().nullable(),
+        deputyId: z.uuid().nullable(),
+      })
+      .partial(),
   }),
   async (req, res) => {
     if (req.input.params.id === req.user.id) throw badRequest("Change your own account from your profile", "OWN_ACCOUNT")

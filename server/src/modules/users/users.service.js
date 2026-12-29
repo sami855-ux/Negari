@@ -1,30 +1,45 @@
-import { conflict, forbidden, notFound } from "../../lib/errors.js"
+import { badRequest, conflict, forbidden, notFound, unavailable } from "../../lib/errors.js"
+import { byContact, isPhone } from "../../lib/phone.js"
 import prisma from "../../lib/prisma.js"
 import { removeFiles } from "../../lib/storage.js"
 import { signOutEverywhere } from "../../realtime/socket.js"
 import { record } from "../../services/activity.js"
+import env from "../../config/env.js"
 import { sendInvite } from "../../services/mailer.js"
+import { sendSms } from "../../services/sms.js"
 import { createPasswordLink } from "../auth/auth.service.js"
 
 export const person = { id: true, username: true, profilePicture: true, role: true }
 export const OPEN = ["PENDING", "NEEDS_MORE_INFO", "VERIFIED", "IN_PROGRESS"]
+export const openReports = { status: { in: OPEN }, mergedIntoId: null }
 const ROLE_NAMES = { CITIZEN: "citizen", WORKER: "worker", OFFICER: "officer", ADMIN: "administrator" }
 
 export const listed = {
   ...person,
   email: true,
+  phone: true,
   isActive: true,
   isVerified: true,
   isOnline: true,
   lastSeen: true,
   createdAt: true,
   region: { select: { id: true, name: true } },
-  _count: { select: { reportsSubmitted: true, reportsAssignedToMe: true, reportsAssignedToWorker: true } },
+  team: { select: { id: true, name: true } },
+  awayFrom: true,
+  awayUntil: true,
+  deputy: { select: person },
+  _count: {
+    select: {
+      reportsSubmitted: true,
+      reportsAssignedToMe: { where: { mergedIntoId: null } },
+      reportsAssignedToWorker: { where: { mergedIntoId: null } },
+    },
+  },
 }
 
 const openWork = (user) =>
   prisma.report.count({
-    where: { status: { in: OPEN }, OR: [{ assignedToId: user.id }, { assignedToWorkerId: user.id }] },
+    where: { ...openReports, OR: [{ assignedToId: user.id }, { assignedToWorkerId: user.id }] },
   })
 
 const otherAdmins = (user) => prisma.user.count({ where: { role: "ADMIN", isActive: true, id: { not: user.id } } })
@@ -52,11 +67,16 @@ export const closeAccount = async (user, actor) => {
       data: {
         username: "Former member",
         email: null,
+        phone: null,
         password: null,
         googleId: null,
         telegramId: null,
         profilePicture: null,
         regionId: null,
+        teamId: null,
+        awayFrom: null,
+        awayUntil: null,
+        deputyId: null,
         resetPasswordToken: null,
         resetPasswordExpire: null,
         isActive: false,
@@ -65,6 +85,10 @@ export const closeAccount = async (user, actor) => {
         tokenVersion: { increment: 1 },
       },
     }),
+    prisma.user.updateMany({ where: { deputyId: user.id }, data: { deputyId: null } }),
+    prisma.team.updateMany({ where: { leadId: user.id }, data: { leadId: null } }),
+    prisma.shift.deleteMany({ where: { userId: user.id } }),
+    prisma.botSession.deleteMany({ where: { id: { in: [`SMS:${user.phone}`, `TELEGRAM:${user.telegramId}`] } } }),
     prisma.deviceToken.deleteMany({ where: { userId: user.id } }),
     prisma.notification.deleteMany({ where: { recipientId: user.id } }),
     prisma.activityLog.updateMany({ where: { actorId: user.id }, data: { actorName: "Former member" } }),
@@ -74,14 +98,23 @@ export const closeAccount = async (user, actor) => {
   await record(actor.id === user.id ? null : actor, "USER_DELETED", { type: "USER", id: user.id }, `Closed a ${ROLE_NAMES[user.role]} account`)
 }
 
-export const invite = async ({ username, email, role, regionId }, actor) => {
-  if (await prisma.user.findUnique({ where: { email } })) {
-    throw conflict("Someone already uses this email. Change their role instead.", "EMAIL_TAKEN")
+export const invite = async ({ username, contact, role, regionId, teamId }, actor) => {
+  if (isPhone(contact) && !env.has.sms) throw unavailable("Phone numbers are not set up on this server yet. Use an email address.")
+  if (await prisma.user.findUnique({ where: byContact(contact) })) {
+    throw conflict(`Someone already uses this ${isPhone(contact) ? "phone number" : "email"}. Change their role instead.`, "CONTACT_TAKEN")
   }
-  const user = await prisma.user.create({ data: { username, email, role, regionId }, select: listed })
-  await sendInvite(user, await createPasswordLink(user.id, 3 * 24 * 60), ROLE_NAMES[role])
+  const user = await prisma.user.create({ data: { username, ...byContact(contact), role, regionId, teamId }, select: listed })
+  const token = await createPasswordLink(user.id, 3 * 24 * 60)
+  if (isPhone(contact)) await sendSms(contact, `${username}, you are now ${ROLE_NAMES[role]} in Negari. Set your password within 3 days: ${env.FRONTEND_URL}/reset-password/${token}?welcome=1`)
+  else await sendInvite(user, token, ROLE_NAMES[role])
   await record(actor, "USER_INVITED", { type: "USER", id: user.id, label: username }, `Invited ${username} as ${ROLE_NAMES[role]}`)
   return user
+}
+
+export const checkDeputy = async (userId, deputyId) => {
+  if (!deputyId) return
+  const deputy = await prisma.user.findFirst({ where: { id: deputyId, role: { in: ["OFFICER", "ADMIN"] }, isActive: true, deletedAt: null } })
+  if (!deputy || deputyId === userId) throw badRequest("Choose another officer to stand in", "BAD_DEPUTY")
 }
 
 export const updateUser = async (userId, changes, actor, can) => {
@@ -91,6 +124,7 @@ export const updateUser = async (userId, changes, actor, can) => {
   const changesAccess = changes.isActive !== undefined && changes.isActive !== user.isActive
   if (changesRole && !can.canAssignUserRoles) throw forbidden("Your role can't change roles")
   if (changesAccess && !can.canSuspendUsers) throw forbidden("Your role can't pause accounts")
+  await checkDeputy(userId, changes.deputyId)
   if (changesRole || changes.isActive === false) {
     await keepAnAdmin(user)
     await handOver(user)

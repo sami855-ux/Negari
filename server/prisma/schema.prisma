@@ -11,6 +11,7 @@ model User {
   id             String    @id @default(uuid())
   username       String
   email          String?   @unique
+  phone          String?   @unique
   password       String?
   profilePicture String?
   googleId       String?   @unique
@@ -33,6 +34,20 @@ model User {
 
   regionId String?
   region   Region? @relation(fields: [regionId], references: [id])
+  teamId   String?
+  team     Team?   @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+
+  awayFrom    DateTime?
+  awayUntil   DateTime?
+  deputyId    String?
+  deputy      User?     @relation("Deputies", fields: [deputyId], references: [id], onDelete: SetNull)
+  standsInFor User[]    @relation("Deputies")
+
+  leads          Team[]        @relation("TeamLead")
+  shifts         Shift[]
+  answeredAlerts Report[]      @relation("AlertAnswers")
+  costs          ReportCost[]
+  plans          PlannedWork[]
 
   reportsSubmitted        Report[] @relation("Report_reporterId")
   reportsAssignedToMe     Report[] @relation("AssignedReports_officer")
@@ -75,14 +90,14 @@ model SentRequest {
 
 model OTPVerification {
   id        String   @id @default(uuid())
-  email     String
+  address   String   @map("email")
   otp       String
   attempts  Int      @default(0)
   expiresAt DateTime
   verified  Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@index([email])
+  @@index([address])
 }
 
 model Notification {
@@ -137,6 +152,32 @@ model Report {
   escalatedAt        DateTime?
   reopenCount        Int           @default(0)
   triage             Json?
+  channel            ReportChannel @default(APP)
+  isApproximate      Boolean       @default(false)
+
+  isDanger          Boolean   @default(false)
+  alertedAt         DateTime?
+  alertRaisedAt     DateTime?
+  alertAnsweredAt   DateTime?
+  alertAnsweredById String?
+  alertTo           String[]
+
+  heldAt         DateTime?
+  holdReason     HoldReason?
+  holdNote       String?
+  holdUntil      DateTime?
+  holdRemindedAt DateTime?
+
+  handedAt        DateTime @default(now())
+  escalationLevel Int      @default(0)
+
+  mergedIntoId String?
+  mergedAt     DateTime?
+
+  teamId       String?
+  partner      Json?
+  partnerToken String? @unique
+  proof        Json?
 
   categoryId String?
   category   ReportCategory? @relation(fields: [categoryId], references: [id])
@@ -147,6 +188,11 @@ model Report {
   assignedToWorker User?           @relation("AssignedReports_worker", fields: [assignedToWorkerId], references: [id])
   feedback         Feedback?
   region           Region?         @relation(fields: [regionId], references: [id])
+  team             Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  alertAnsweredBy  User?           @relation("AlertAnswers", fields: [alertAnsweredById], references: [id], onDelete: SetNull)
+  mergedInto       Report?         @relation("Merged", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  joined           Report[]        @relation("Merged")
+  costs            ReportCost[]
   events           ReportEvent[]
   comments         ReportComment[]
   supports         ReportSupport[]
@@ -159,6 +205,9 @@ model Report {
   @@index([assignedToWorkerId, status])
   @@index([reporterId])
   @@index([regionId])
+  @@index([teamId])
+  @@index([mergedIntoId])
+  @@index([categoryId])
 }
 
 model ReportEvent {
@@ -169,6 +218,7 @@ model ReportEvent {
   actorId   String?
   actor     User?           @relation(fields: [actorId], references: [id])
   actorRole Role?
+  label     String?
   note      String?
   images    String[]
   createdAt DateTime        @default(now())
@@ -207,7 +257,88 @@ model ReportCategory {
   color       String?
   createdAt   DateTime @default(now())
 
+  teamId String?
+  team   Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
   reports Report[]
+  plans   PlannedWork[]
+}
+
+/// Who fixes a kind of problem. An own team has accounts here, a partner answers through a private link.
+model Team {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  kind      TeamKind @default(INTERNAL)
+  email     String?
+  phone     String?
+  leadId    String?
+  lead      User?    @relation("TeamLead", fields: [leadId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  members    User[]           @relation("TeamMembers")
+  categories ReportCategory[]
+  reports    Report[]
+}
+
+/// Someone on call every week on these days. Minutes count from midnight, local time.
+model Shift {
+  id       String  @id @default(uuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  regionId String?
+  region   Region? @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  days     Int[]
+  startsAt Int
+  endsAt   Int
+
+  @@index([userId])
+}
+
+model ReportCost {
+  id        String   @id @default(uuid())
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  kind      CostKind
+  name      String
+  quantity  Decimal  @default(1) @db.Decimal(12, 2)
+  unit      String?
+  unitPrice Decimal  @db.Decimal(14, 2)
+  addedById String?
+  addedBy   User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([reportId])
+  @@index([createdAt])
+}
+
+model PlannedWork {
+  id          String          @id @default(uuid())
+  title       String
+  description String?
+  categoryId  String?
+  category    ReportCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  startsAt    DateTime
+  endsAt      DateTime
+  latitude    Float
+  longitude   Float
+  radius      Int
+  place       String?
+  regionId    String?
+  region      Region?         @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  cancelledAt DateTime?
+  createdAt   DateTime        @default(now())
+
+  @@index([endsAt])
+}
+
+/// Where a talk by SMS or Telegram stands.
+model BotSession {
+  id        String   @id
+  step      String?
+  data      Json     @default("{}")
+  updatedAt DateTime @updatedAt
 }
 
 model Location {
@@ -324,11 +455,41 @@ model ActivityLog {
 }
 
 model Region {
-  id      String   @id @default(uuid())
+  id      String        @id @default(uuid())
   name    String
   polygon Json
+  budget  Decimal?      @db.Decimal(16, 2)
   users   User[]
   reports Report[]
+  shifts  Shift[]
+  plans   PlannedWork[]
+}
+
+enum ReportChannel {
+  APP
+  SMS
+  TELEGRAM
+}
+
+enum HoldReason {
+  PARTS
+  WEATHER
+  ACCESS
+  OTHER_CREW
+  SAFETY
+  OTHER
+}
+
+enum TeamKind {
+  INTERNAL
+  PARTNER
+}
+
+enum CostKind {
+  MATERIAL
+  LABOR
+  TRANSPORT
+  OTHER
 }
 
 enum ReportEventType {
@@ -344,6 +505,17 @@ enum ReportEventType {
   CONFIRMED
   REOPENED
   ESCALATED
+  ALERTED
+  ALERT_ANSWERED
+  HELD
+  RESUMED
+  HANDED_BACK
+  MOVED
+  MERGED
+  SEPARATED
+  SENT_TO_PARTNER
+  PARTNER_ACCEPTED
+  PARTNER_DECLINED
 }
 
 enum ActivityRole {
@@ -386,6 +558,13 @@ enum ActivityAction {
   DATA_EXPORTED
   REPORT_ESCALATED
   ANNOUNCEMENT_SENT
+  REPORT_HELD
+  REPORT_MERGED
+  ALERT_ANSWERED
+  COST_CHANGED
+  TEAM_CHANGED
+  ROTA_CHANGED
+  PLAN_CHANGED
 }
 
 enum TargetType {
@@ -399,6 +578,8 @@ enum TargetType {
   CATEGORY
   REGION
   POLICY
+  TEAM
+  PLAN
 }
 
 enum NotificationType {
@@ -416,6 +597,8 @@ enum NotificationType {
   MESSAGE
   COMMENT
   OVERDUE
+  DANGER
+  PLANNED_WORK
 }
 
 enum Role {

@@ -23,9 +23,18 @@ const OPEN = [
   "POST /auth/forgot-password",
   "POST /auth/reset-password",
   "POST /auth/logout",
+  "GET /public/plans",
+  "GET /public/regions",
+  "GET /partner/:token",
+  "POST /partner/:token/accept",
+  "POST /partner/:token/update",
+  "POST /partner/:token/complete",
+  "POST /partner/:token/decline",
+  "POST /bots/sms/:secret",
+  "POST /bots/telegram",
 ]
 
-const PREFIXES = ["auth", "me", "public", "reports", "users", "categories", "regions", "messages", "notifications", "feedback", "policies", "activity", "stats", "settings", "system"]
+const PREFIXES = ["auth", "me", "public", "reports", "users", "categories", "regions", "messages", "notifications", "feedback", "policies", "activity", "stats", "settings", "system", "teams", "shifts", "plans", "partner", "bots"]
 
 const allRoutes = () => {
   const routers = app.router.stack.filter((layer) => layer.name === "router")
@@ -58,9 +67,16 @@ test("residents and workers can't reach staff tools", async () => {
       ["get", `/users/${id}`],
       ["patch", `/users/${person.id}`, { role: "ADMIN" }],
       ["del", `/users/${id}`],
-      ["post", "/users/invite", { username: "Eve", email: "eve@test.et", role: "ADMIN" }],
+      ["post", "/users/invite", { username: "Eve", contact: "eve@test.et", role: "ADMIN" }],
       ["post", "/categories", { name: "Mine" }],
       ["post", "/regions", {}],
+      ["get", "/teams"],
+      ["post", "/teams", { name: "Mine", kind: "INTERNAL" }],
+      ["get", "/shifts"],
+      ["get", "/reports/alerts"],
+      ["get", "/stats/costs"],
+      ["get", "/stats/trouble-spots"],
+      ["post", "/plans", { title: "Party" }],
       ["get", "/policies"],
       ["put", "/policies/CITIZEN", { permissions: { canViewUsers: true } }],
       ["get", "/activity"],
@@ -82,6 +98,7 @@ test("officers can't run the system", async () => {
   for (const path of ["/users", "/policies", "/settings", "/activity", "/system/health", "/stats/officers"]) {
     assert.equal((await officer.get(path)).status, 403, path)
   }
+  for (const path of ["/teams", "/shifts"]) assert.equal((await officer.post(path, {})).status, 403, path)
 })
 
 test("a changed permission takes effect, and an administrator can't lock everyone out", async () => {
@@ -134,7 +151,7 @@ test("the activity log uses the same role names as the rest", async () => {
   const admin = await makeUser("admin", "ADMIN")
   const officer = await makeUser("officer", "OFFICER")
   await admin.post("/categories", { name: "Roads" })
-  await request("POST", "/auth/login", { body: { email: officer.email, password: PASSWORD } })
+  await request("POST", "/auth/login", { body: { contact: officer.email, password: PASSWORD } })
   const roles = (await admin.get("/activity")).data.map(({ actorRole }) => actorRole)
   assert.deepEqual(roles, ["OFFICER", "ADMIN"])
   assert.equal((await admin.get("/activity?role=OFFICER")).data.length, 1)
@@ -144,5 +161,15 @@ test("the apps learn what this server offers", async () => {
   const admin = await makeUser("admin", "ADMIN")
   await admin.patch("/settings", { allowAnonymous: false })
   const { data } = await request("GET", "/public/config")
-  assert.deepEqual(data, { allowAnonymous: false, reopenDays: 14, voiceNotes: false, googleClientId: null, webUrl: "http://localhost:3000" })
+  assert.deepEqual(data, {
+    allowAnonymous: false,
+    reopenDays: 14,
+    emergencyNumbers: [],
+    voiceNotes: false,
+    phoneNumbers: true,
+    smsNumber: null,
+    telegramBot: null,
+    googleClientId: null,
+    webUrl: "http://localhost:3000",
+  })
 })

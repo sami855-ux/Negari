@@ -2,6 +2,7 @@ import env from "../config/env.js"
 import logger from "../lib/logger.js"
 import prisma from "../lib/prisma.js"
 import { emitTo } from "../realtime/socket.js"
+import { withDeputies } from "./people.js"
 import { inLanguage } from "./texts.js"
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
@@ -20,8 +21,17 @@ const push = async (notices) => {
       },
       body: JSON.stringify(
         batch.map(({ token, userId }) => {
-          const { id, title, message, metadata } = noticeOf[userId]
-          return { to: token, title, body: message, data: { ...metadata, noticeId: id }, sound: "default", channelId: "default" }
+          const { id, type, title, message, metadata } = noticeOf[userId]
+          const isAlert = type === "DANGER"
+          return {
+            to: token,
+            title,
+            body: message,
+            data: { ...metadata, noticeId: id },
+            sound: "default",
+            priority: isAlert ? "high" : "default",
+            channelId: isAlert ? "alerts" : "default",
+          }
         })
       ),
     })
@@ -37,8 +47,9 @@ export const presentNotification = ({ metadata, ...row }) => {
 }
 
 const deliver = async (recipients, { type, title = "Negari", message, metadata = {}, from }) => {
-  const userIds = [...new Set([recipients].flat())].filter((userId) => userId && userId !== from?.id)
-  if (!userIds.length) return
+  const wanted = [...new Set([recipients].flat())].filter(Boolean)
+  if (!wanted.length) return
+  const userIds = (await withDeputies(wanted)).filter((userId) => userId !== from?.id)
   const people = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, locale: true } })
   const rows = await prisma.notification.createManyAndReturn({
     data: people.map(({ id, locale }) => ({

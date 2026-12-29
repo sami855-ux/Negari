@@ -12,16 +12,16 @@ const cookieOf = (response) => response.headers.get("set-cookie")?.split(";")[0]
 
 test("a wrong password never signs anyone in", async () => {
   await makeUser("admin", "ADMIN")
-  const wrong = await request("POST", "/auth/login", { body: { email: "admin@test.et", password: "nope" } })
+  const wrong = await request("POST", "/auth/login", { body: { contact: "admin@test.et", password: "nope" } })
   assert.equal(wrong.status, 401)
   assert.equal(cookieOf(wrong), undefined)
-  const unknown = await request("POST", "/auth/login", { body: { email: "ghost@test.et", password: "nope" } })
+  const unknown = await request("POST", "/auth/login", { body: { contact: "ghost@test.et", password: "nope" } })
   assert.equal(unknown.error.message, wrong.error.message)
 })
 
 test("browsers get a cookie that scripts can't read, and the app gets a token", async () => {
   await makeUser("hana")
-  const body = { email: "HANA@test.et ", password: PASSWORD }
+  const body = { contact: "HANA@test.et ", password: PASSWORD }
   const web = await request("POST", "/auth/login", { body })
   assert.equal(web.status, 200)
   assert.match(web.headers.get("set-cookie"), /HttpOnly/)
@@ -36,7 +36,7 @@ test("browsers get a cookie that scripts can't read, and the app gets a token", 
 
 test("a page on another site can't use someone's cookie", async () => {
   await makeUser("hana")
-  const web = await request("POST", "/auth/login", { body: { email: "hana@test.et", password: PASSWORD } })
+  const web = await request("POST", "/auth/login", { body: { contact: "hana@test.et", password: PASSWORD } })
   const change = (origin) =>
     request("PATCH", "/me", { body: { username: "Changed" }, headers: { cookie: cookieOf(web), origin } })
   assert.equal((await change("https://evil.example")).error.code, "BAD_ORIGIN")
@@ -46,23 +46,23 @@ test("a page on another site can't use someone's cookie", async () => {
 test("too many wrong passwords block that account, not everyone behind the same address", async () => {
   await makeUser("target")
   await makeUser("neighbor")
-  const login = (email, password) => request("POST", "/auth/login", { body: { email, password } })
+  const login = (contact, password) => request("POST", "/auth/login", { body: { contact, password } })
   const tries = await Promise.all(Array.from({ length: 9 }, () => login("target@test.et", "nope")))
   assert.equal(tries.filter(({ status }) => status === 429).length, 1)
   assert.equal((await login("neighbor@test.et", PASSWORD)).status, 200)
 })
 
 test("signing up asks for the emailed code, and guessing runs out", async () => {
-  const body = { username: "Liya", email: "liya@test.et", password: PASSWORD }
+  const body = { username: "Liya", contact: "liya@test.et", password: PASSWORD }
   assert.equal((await request("POST", "/auth/register", { body })).status, 201)
   const early = await request("POST", "/auth/login", { body })
-  assert.equal(early.error.code, "EMAIL_NOT_VERIFIED")
+  assert.equal(early.error.code, "NOT_VERIFIED")
   const { code } = outbox.at(-1)
-  const verify = (value) => request("POST", "/auth/verify", { body: { email: body.email, code: value }, headers: mobile })
+  const verify = (value) => request("POST", "/auth/verify", { body: { contact: body.contact, code: value }, headers: mobile })
   const wrong = code === "000000" ? "111111" : "000000"
   for (let i = 0; i < 5; i++) assert.equal((await verify(wrong)).error.code, "CODE_WRONG")
   assert.equal((await verify(code)).error.code, "CODE_EXPIRED")
-  await request("POST", "/auth/verify/resend", { body: { email: body.email } })
+  await request("POST", "/auth/verify/resend", { body: { contact: body.contact } })
   assert.ok((await verify(outbox.at(-1).code)).data.token)
   const stored = JSON.stringify(await prisma.oTPVerification.findMany())
   assert.equal(stored.includes(code), false)
@@ -70,9 +70,9 @@ test("signing up asks for the emailed code, and guessing runs out", async () => 
 
 test("a password reset works once and signs out other devices", async () => {
   const hana = await makeUser("hana")
-  assert.equal((await request("POST", "/auth/forgot-password", { body: { email: "nobody@test.et" } })).status, 204)
+  assert.equal((await request("POST", "/auth/forgot-password", { body: { contact: "nobody@test.et" } })).status, 204)
   assert.equal(outbox.length, 0)
-  await request("POST", "/auth/forgot-password", { body: { email: hana.email } })
+  await request("POST", "/auth/forgot-password", { body: { contact: hana.email } })
   const token = outbox[0].action.url.split("/").at(-1)
   const save = () => request("POST", "/auth/reset-password", { body: { token, password: "Another-one-2" } })
   assert.equal((await save()).status, 204)
@@ -92,17 +92,17 @@ test("a paused person is signed out at once and can't come back", async () => {
   const worker = await makeUser("worker", "WORKER")
   assert.equal((await admin.patch(`/users/${worker.id}`, { isActive: false })).status, 200)
   assert.equal((await worker.get("/auth/me")).status, 401)
-  const back = await request("POST", "/auth/login", { body: { email: worker.email, password: PASSWORD } })
+  const back = await request("POST", "/auth/login", { body: { contact: worker.email, password: PASSWORD } })
   assert.equal(back.error.code, "ACCOUNT_PAUSED")
 })
 
 test("invited staff set their own password", async () => {
   const admin = await makeUser("admin", "ADMIN")
-  const invited = await admin.post("/users/invite", { username: "Dawit", email: "dawit@test.et", role: "OFFICER" })
+  const invited = await admin.post("/users/invite", { username: "Dawit", contact: "dawit@test.et", role: "OFFICER" })
   assert.equal(invited.status, 201)
   const token = outbox[0].action.url.match(/reset-password\/(\w+)/)[1]
   await request("POST", "/auth/reset-password", { body: { token, password: "Officer-pass-1" } })
-  const login = await request("POST", "/auth/login", { body: { email: "dawit@test.et", password: "Officer-pass-1" } })
+  const login = await request("POST", "/auth/login", { body: { contact: "dawit@test.et", password: "Officer-pass-1" } })
   assert.equal(login.data.user.role, "OFFICER")
 })
 
